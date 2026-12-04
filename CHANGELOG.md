@@ -2,16 +2,15 @@
 
 All notable changes and bumped dependencies for `russellmilliner/duckydeck-studio` are documented in this file.
 
-## [v0.1.25-deps](https://github.com/russellmilliner/duckydeck-studio/releases/tag/v0.1.25-deps) — 2026-12-03
+## [v0.1.25-deps](https://github.com/russellmilliner/duckydeck-studio/releases/tag/v0.1.25-deps) — 2026-12-04
 
-### 📦 Bumped Dependencies (4 packages)
+### 📦 Bumped Dependencies (3 packages)
 
 | Package | Previous | Updated | Scope |
 | :--- | :--- | :--- | :--- |
-| `android_system_properties` | `0.1.6` | **`0.1.7`** | Lockfile (`Cargo.lock`) |
-| `anstyle` | `1.0.14` | **`1.0.15`** | Lockfile (`Cargo.lock`) |
-| `futures-lite` | `2.6.1` | **`2.7.0`** | Lockfile (`Cargo.lock`) |
-| `pin-project-lite` | `0.2.18` | **`0.2.19`** | Lockfile (`Cargo.lock`) |
+| `cc` | `1.12.0` | **`1.13.0`** | Lockfile (`Cargo.lock`) |
+| `find-msvc-tools` | `0.1.16` | **`0.1.17`** | Lockfile (`Cargo.lock`) |
+| `rustls` | `0.23.47` | **`0.23.48`** | Lockfile (`Cargo.lock`) |
 
 ## [v0.1.25](https://github.com/russellmilliner/duckydeck-studio/releases/tag/v0.1.25) — 2026-11-25
 
