@@ -2,15 +2,13 @@
 
 All notable changes and bumped dependencies for `russellmilliner/duckydeck-studio` are documented in this file.
 
-## [v0.1.25-deps](https://github.com/russellmilliner/duckydeck-studio/releases/tag/v0.1.25-deps) — 2026-12-04
+## [v0.1.25-deps](https://github.com/russellmilliner/duckydeck-studio/releases/tag/v0.1.25-deps) — 2026-12-05
 
-### 📦 Bumped Dependencies (3 packages)
+### 📦 Bumped Dependencies (1 package)
 
 | Package | Previous | Updated | Scope |
 | :--- | :--- | :--- | :--- |
-| `cc` | `1.12.0` | **`1.13.0`** | Lockfile (`Cargo.lock`) |
-| `find-msvc-tools` | `0.1.16` | **`0.1.17`** | Lockfile (`Cargo.lock`) |
-| `rustls` | `0.23.47` | **`0.23.48`** | Lockfile (`Cargo.lock`) |
+| `rustc-hash` | `2.1.3` | **`2.1.4`** | Lockfile (`Cargo.lock`) |
 
 ## [v0.1.25](https://github.com/russellmilliner/duckydeck-studio/releases/tag/v0.1.25) — 2026-11-25
 
