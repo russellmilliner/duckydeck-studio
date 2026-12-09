@@ -2,6 +2,46 @@
 
 All notable changes and bumped dependencies for `russellmilliner/duckydeck-studio` are documented in this file.
 
+## [v0.1.26](https://github.com/russellmilliner/duckydeck-studio/releases/tag/v0.1.26) — 2026-12-08
+
+### Highlights
+- OLED desktop widget persistence: persist visible=false on titlebar close, Alt+F4, taskbar close, Escape, and popup close; guard late KWin/Qt geometry races; preserve open/closed state across Plasma 6 Wayland/logind shutdown and reboot; persist show_window_title and 0..80 transparency atomically via QSaveFile; add headless regression test.
+- CI & linting fixes: resolved shellcheck SC2038, migrated Linux CI to ubuntu-26.04 for native Qt6/KF6 packages, upgraded actions/checkout to v6, and aligned Main.qml qmllint with Qt 6.10.
+- Dependency updates: updated 17 Rust crates including serde_json 1.0.157, rustls 0.23.48, http 1.6.0, hyper 1.13.1, and cc 1.13.0.
+
+### Commits
+- chore(deps): update dependencies (serde_json 1.0.157, getrandom 0.4.4, memchr 2.8.4, r-efi 7.2.0, signal-hook-registry 1.4.9, sync_wrapper 1.0.3) (95dcc85)
+- chore(deps): update dependencies (rustc-hash 2.1.4) (7a908c5)
+- chore(deps): update dependencies (cc 1.13.0, find-msvc-tools 0.1.17, rustls 0.23.48) (760f9f4)
+- chore(deps): update dependencies (android_system_properties 0.1.7, anstyle 1.0.15, futures-lite 2.7.0, pin-project-lite 0.2.19) (3a1ec17)
+- chore(deps): update dependencies (http 1.6.0, rustls 0.23.47) (267762f)
+- chore(deps): update dependencies (ipnet 2.12.3) (8eced6e)
+- chore(deps): update dependencies (cc 1.12.0, find-msvc-tools 0.1.16) (bfdead1)
+- fix(qml): scope qmllint missing-property in Main.qml for Qt 6.10 CI (66266d0)
+- fix(ci): fix shellcheck SC2038 and switch Linux CI to ubuntu-26.04 for KF6 (efb6425)
+
+### 📦 Bumped Dependencies (17 packages)
+
+| Package | Previous | Updated | Scope |
+| :--- | :--- | :--- | :--- |
+| `serde_json` | `1.0.154` | **`1.0.157`** | Direct (`Cargo.toml`) |
+| `android_system_properties` | `0.1.6` | **`0.1.7`** | Lockfile (`Cargo.lock`) |
+| `anstyle` | `1.0.14` | **`1.0.15`** | Lockfile (`Cargo.lock`) |
+| `cc` | `1.11.3` | **`1.13.0`** | Lockfile (`Cargo.lock`) |
+| `find-msvc-tools` | `0.1.15` | **`0.1.17`** | Lockfile (`Cargo.lock`) |
+| `futures-lite` | `2.6.1` | **`2.7.0`** | Lockfile (`Cargo.lock`) |
+| `getrandom` | `0.4.3` | **`0.4.4`** | Lockfile (`Cargo.lock`) |
+| `http` | `1.5.0` | **`1.6.0`** | Lockfile (`Cargo.lock`) |
+| `hyper` | `1.13.0` | **`1.13.1`** | Lockfile (`Cargo.lock`) |
+| `ipnet` | `2.12.2` | **`2.12.3`** | Lockfile (`Cargo.lock`) |
+| `memchr` | `2.8.3` | **`2.8.4`** | Lockfile (`Cargo.lock`) |
+| `pin-project-lite` | `0.2.18` | **`0.2.19`** | Lockfile (`Cargo.lock`) |
+| `r-efi` | `6.0.0` | **`7.2.0`** | Lockfile (`Cargo.lock`) |
+| `rustc-hash` | `2.1.3` | **`2.1.4`** | Lockfile (`Cargo.lock`) |
+| `rustls` | `0.23.46` | **`0.23.48`** | Lockfile (`Cargo.lock`) |
+| `signal-hook-registry` | `1.4.8` | **`1.4.9`** | Lockfile (`Cargo.lock`) |
+| `sync_wrapper` | `1.0.2` | **`1.0.3`** | Lockfile (`Cargo.lock`) |
+
 ## [v0.1.25-deps](https://github.com/russellmilliner/duckydeck-studio/releases/tag/v0.1.25-deps) — 2026-12-07
 
 ### 📦 Bumped Dependencies (7 packages)

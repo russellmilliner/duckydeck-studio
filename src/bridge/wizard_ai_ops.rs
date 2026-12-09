@@ -288,6 +288,10 @@ impl qobject::DeviceController {
         qobject::duckydeck_toggle_oled_widget();
     }
 
+    pub fn hide_oled_desktop_widget(self: Pin<&mut Self>) {
+        qobject::duckydeck_hide_oled_widget();
+    }
+
     pub fn set_oled_widget_keep_above(self: Pin<&mut Self>, keep_above: bool) {
         qobject::duckydeck_save_oled_widget_appearance();
         crate::kwin::auto_switcher::apply_kwin_oled_keep_above(keep_above, false);

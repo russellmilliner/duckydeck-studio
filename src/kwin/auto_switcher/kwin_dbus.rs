@@ -365,6 +365,81 @@ async fn register_and_listen_kde_global_shortcuts(conn: zbus::Connection) {
 }
 
 #[cfg(not(target_os = "windows"))]
+async fn watch_plasma_and_logind_shutdown(session_conn: zbus::Connection) {
+    let session_watch = async move {
+        let Ok(dbus_proxy) = build_uncached_proxy(
+            &session_conn,
+            "org.freedesktop.DBus",
+            "/org/freedesktop/DBus",
+            "org.freedesktop.DBus",
+        )
+        .await
+        else {
+            return;
+        };
+
+        if let Ok(true) = dbus_proxy
+            .call::<_, _, bool>("NameHasOwner", &("org.kde.Shutdown",))
+            .await
+        {
+            crate::bridge::device_controller::qobject::duckydeck_mark_app_shutting_down();
+            return;
+        }
+
+        let Ok(mut stream) = dbus_proxy.receive_signal("NameOwnerChanged").await else {
+            return;
+        };
+        while let Some(msg) = std::future::poll_fn(|cx| {
+            zbus::export::futures_core::Stream::poll_next(std::pin::Pin::new(&mut stream), cx)
+        })
+        .await
+        {
+            if let Ok((name, _old_owner, new_owner)) =
+                msg.body().deserialize::<(String, String, String)>()
+            {
+                if name == "org.kde.Shutdown" && !new_owner.is_empty() {
+                    crate::bridge::device_controller::qobject::duckydeck_mark_app_shutting_down();
+                    break;
+                }
+            }
+        }
+    };
+
+    let system_watch = async {
+        let Ok(sys_conn) = zbus::Connection::system().await else {
+            return;
+        };
+        let Ok(login_proxy) = build_uncached_proxy(
+            &sys_conn,
+            "org.freedesktop.login1",
+            "/org/freedesktop/login1",
+            "org.freedesktop.login1.Manager",
+        )
+        .await
+        else {
+            return;
+        };
+        let Ok(mut stream) = login_proxy.receive_signal("PrepareForShutdown").await else {
+            return;
+        };
+        while let Some(msg) = std::future::poll_fn(|cx| {
+            zbus::export::futures_core::Stream::poll_next(std::pin::Pin::new(&mut stream), cx)
+        })
+        .await
+        {
+            if let Ok(active) = msg.body().deserialize::<bool>() {
+                if active {
+                    crate::bridge::device_controller::qobject::duckydeck_mark_app_shutting_down();
+                    break;
+                }
+            }
+        }
+    };
+
+    tokio::join!(session_watch, system_watch);
+}
+
+#[cfg(not(target_os = "windows"))]
 pub(crate) async fn build_uncached_proxy<'a>(
     conn: &'a zbus::Connection,
     dest: &'a str,
@@ -777,6 +852,10 @@ pub async fn run_kwin_auto_switcher(
             let conn_for_shortcuts = conn.clone();
             tokio::spawn(async move {
                 register_and_listen_kde_global_shortcuts(conn_for_shortcuts).await;
+            });
+            let conn_for_shutdown = conn.clone();
+            tokio::spawn(async move {
+                watch_plasma_and_logind_shutdown(conn_for_shutdown).await;
             });
         }
 

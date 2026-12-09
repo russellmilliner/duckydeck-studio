@@ -2191,6 +2191,124 @@ mod ui_test_suite {
     }
 
     #[test]
+    fn test_oled_widget_close_and_shutdown_persistence() {
+        use std::io::Read;
+        use std::process::Stdio;
+        use std::time::{Duration, Instant};
+
+        if std::env::var("DUCKYDECK_OLED_PERSIST_SUBPROC").as_deref() == Ok("1") {
+            sanitize_xdg_env();
+            let code = crate::bridge::device_controller::run_application(false);
+            std::process::exit(code);
+        }
+
+        let temp_xdg = std::env::temp_dir().join(format!(
+            "duckydeck-oled-persist-test-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_secs())
+                .unwrap_or(0)
+        ));
+        let _ = std::fs::remove_dir_all(&temp_xdg);
+        std::fs::create_dir_all(&temp_xdg).expect("create temp XDG_CONFIG_HOME");
+
+        let current_test_bin =
+            std::env::current_exe().expect("resolve current test executable path");
+        let mut cmd = Command::new(current_test_bin);
+        cmd.arg("--exact")
+            .arg("ui_test_suite::test_oled_widget_close_and_shutdown_persistence")
+            .arg("--nocapture")
+            .env("DUCKYDECK_OLED_PERSIST_SUBPROC", "1")
+            .env("DUCKYDECK_OLED_PERSIST_TEST", "1")
+            .env("QT_QPA_PLATFORM", "offscreen")
+            .env("XDG_CONFIG_HOME", &temp_xdg)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+
+        let mut child = cmd
+            .spawn()
+            .expect("spawn OLED widget persistence test subprocess");
+        let mut child_stdout = child.stdout.take();
+        let mut child_stderr = child.stderr.take();
+        let stdout_handle = std::thread::spawn(move || {
+            let mut buf = Vec::new();
+            if let Some(ref mut out) = child_stdout {
+                let _ = out.read_to_end(&mut buf);
+            }
+            buf
+        });
+        let stderr_handle = std::thread::spawn(move || {
+            let mut buf = Vec::new();
+            if let Some(ref mut err) = child_stderr {
+                let _ = err.read_to_end(&mut buf);
+            }
+            buf
+        });
+
+        let timeout = Duration::from_secs(30);
+        let start = Instant::now();
+        let mut timed_out = false;
+        let status = loop {
+            match child.try_wait() {
+                Ok(Some(exit_status)) => break Some(exit_status),
+                Ok(None) => {
+                    if start.elapsed() >= timeout {
+                        timed_out = true;
+                        let _ = child.kill();
+                        let _ = child.wait();
+                        break None;
+                    }
+                    std::thread::sleep(Duration::from_millis(50));
+                }
+                Err(err) => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    let _ = std::fs::remove_dir_all(&temp_xdg);
+                    panic!("Failed waiting for OLED persistence subprocess: {err}");
+                }
+            }
+        };
+
+        let stdout_text =
+            String::from_utf8_lossy(&stdout_handle.join().unwrap_or_default()).into_owned();
+        let stderr_text =
+            String::from_utf8_lossy(&stderr_handle.join().unwrap_or_default()).into_owned();
+
+        let json_path = temp_xdg.join("duckydeck-studio/oled_widget_geometry.json");
+        let persisted_raw = std::fs::read_to_string(&json_path).unwrap_or_default();
+        let _ = std::fs::remove_dir_all(&temp_xdg);
+
+        assert!(
+            !timed_out,
+            "OLED widget persistence test timed out.\nstderr:\n{stderr_text}\nstdout:\n{stdout_text}"
+        );
+        let exit_status = status.expect("exit status");
+        assert!(
+            exit_status.success(),
+            "OLED widget persistence subprocess failed (status: {:?}).\njson:\n{persisted_raw}\nstderr:\n{stderr_text}",
+            exit_status
+        );
+
+        let parsed: serde_json::Value = serde_json::from_str(&persisted_raw)
+            .expect("oled_widget_geometry.json must be valid JSON");
+        assert_eq!(
+            parsed.get("show_window_title").and_then(|v| v.as_bool()),
+            Some(false)
+        );
+        assert_eq!(
+            parsed.get("transparency_percent").and_then(|v| v.as_i64()),
+            Some(80)
+        );
+        assert_eq!(
+            parsed.get("frameless_mode").and_then(|v| v.as_bool()),
+            Some(false)
+        );
+        assert_eq!(parsed.get("visible").and_then(|v| v.as_bool()), Some(true));
+    }
+
+    #[test]
     #[ignore = "launches Flatpak GUI; run with cargo test test_flatpak_qml_ui_overflow_and_contrast_suite -- --ignored"]
     fn test_flatpak_qml_ui_overflow_and_contrast_suite() {
         use std::io::Read;

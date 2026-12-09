@@ -47,6 +47,11 @@
 #include <QScreen>
 #include <QStandardPaths>
 #include <QString>
+#include <QCloseEvent>
+#include <QSaveFile>
+#ifndef QT_NO_SESSIONMANAGER
+#include <QSessionManager>
+#endif
 #include <QStringList>
 #include <QSvgRenderer>
 #include <QSystemTrayIcon>
@@ -57,6 +62,7 @@
 #include <QWheelEvent>
 #include <QWindow>
 #include <algorithm>
+#include <atomic>
 #include <cstdint>
 #include <cstdlib>
 
@@ -67,7 +73,24 @@ inline QPointer<QWindow>& main_window_ref() {
     return win;
 }
 
+inline std::atomic<bool>& app_shutting_down_ref() {
+    static std::atomic<bool> shuttingDown{false};
+    return shuttingDown;
+}
+
+inline bool& oled_user_wants_visible_ref() {
+    static bool wantsVisible = false;
+    return wantsVisible;
+}
+
+inline bool& oled_hide_in_progress_ref() {
+    static bool hiding = false;
+    return hiding;
+}
+
 inline QWindow* find_main_window();
+inline QWindow* find_oled_widget_window();
+inline void save_oled_widget_appearance_now();
 inline void ensure_global_key_filter();
 
 inline QIcon build_multisize_svg_icon(const QString& qrcPath) {
@@ -112,6 +135,7 @@ struct OledWidgetGeometryState {
     bool onAllDesktops = true;
     bool framelessMode = true;
     bool showRgbDots = true;
+    bool showWindowTitle = true;
     QString screenName;
 };
 
@@ -157,17 +181,20 @@ inline OledWidgetGeometryState load_oled_widget_geometry() {
     st.width = std::clamp(obj.value(QStringLiteral("width")).toInt(284), 184, 1600);
     st.height = std::clamp(obj.value(QStringLiteral("height")).toInt(356), 240, 1600);
     st.transparencyPercent =
-        std::clamp(obj.value(QStringLiteral("transparency_percent")).toInt(0), 0, 75);
+        std::clamp(obj.value(QStringLiteral("transparency_percent")).toInt(0), 0, 80);
     st.alwaysOnTop = obj.value(QStringLiteral("always_on_top")).toBool(true);
     st.onAllDesktops = obj.value(QStringLiteral("on_all_desktops")).toBool(true);
     st.framelessMode = obj.value(QStringLiteral("frameless_mode")).toBool(true);
     st.showRgbDots = obj.value(QStringLiteral("show_rgb_dots")).toBool(true);
+    st.showWindowTitle = obj.value(QStringLiteral("show_window_title")).toBool(true);
     st.screenName = obj.value(QStringLiteral("screen_name")).toString().trimmed();
     return st;
 }
 
 inline void save_oled_widget_geometry(const OledWidgetGeometryState& st) {
-    if (qEnvironmentVariable("DUCKYDECK_DEMO_SHOWCASE") == QStringLiteral("1")) {
+    if (qEnvironmentVariable("DUCKYDECK_DEMO_SHOWCASE") == QStringLiteral("1")
+        || (qEnvironmentVariable("DUCKYDECK_UI_TEST_SUITE") == QStringLiteral("1")
+            && qEnvironmentVariable("DUCKYDECK_OLED_PERSIST_TEST") != QStringLiteral("1"))) {
         return;
     }
     const QString path = oled_widget_geometry_file_path();
@@ -184,17 +211,18 @@ inline void save_oled_widget_geometry(const OledWidgetGeometryState& st) {
     obj.insert(QStringLiteral("height"), std::clamp(st.height, 240, 1600));
     obj.insert(
         QStringLiteral("transparency_percent"),
-        std::clamp(st.transparencyPercent, 0, 75)
+        std::clamp(st.transparencyPercent, 0, 80)
     );
     obj.insert(QStringLiteral("always_on_top"), st.alwaysOnTop);
     obj.insert(QStringLiteral("on_all_desktops"), st.onAllDesktops);
     obj.insert(QStringLiteral("frameless_mode"), st.framelessMode);
     obj.insert(QStringLiteral("show_rgb_dots"), st.showRgbDots);
+    obj.insert(QStringLiteral("show_window_title"), st.showWindowTitle);
     obj.insert(QStringLiteral("screen_name"), st.screenName);
-    QFile f(path);
-    if (f.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
+    QSaveFile f(path);
+    if (f.open(QIODevice::WriteOnly | QIODevice::Text)) {
         f.write(QJsonDocument(obj).toJson(QJsonDocument::Indented));
-        f.close();
+        f.commit();
     }
 }
 
@@ -204,7 +232,7 @@ inline void sync_oled_widget_props_from_window(QWindow* win, OledWidgetGeometryS
     }
     const QVariant tp = win->property("transparencyPercent");
     if (tp.isValid()) {
-        st.transparencyPercent = std::clamp(tp.toInt(), 0, 75);
+        st.transparencyPercent = std::clamp(tp.toInt(), 0, 80);
     }
     const QVariant aot = win->property("alwaysOnTop");
     if (aot.isValid()) {
@@ -221,6 +249,10 @@ inline void sync_oled_widget_props_from_window(QWindow* win, OledWidgetGeometryS
     const QVariant dots = win->property("showRgbDots");
     if (dots.isValid()) {
         st.showRgbDots = dots.toBool();
+    }
+    const QVariant wt = win->property("showWindowTitle");
+    if (wt.isValid()) {
+        st.showWindowTitle = wt.toBool();
     }
 }
 
@@ -319,11 +351,13 @@ inline void ensure_oled_window_hooks(QWindow* win) {
     win->setIcon(oled_widget_icon());
 
     const OledWidgetGeometryState initialLoaded = load_oled_widget_geometry();
-    win->setProperty("transparencyPercent", std::clamp(initialLoaded.transparencyPercent, 0, 75));
+    oled_user_wants_visible_ref() = initialLoaded.visible;
+    win->setProperty("transparencyPercent", std::clamp(initialLoaded.transparencyPercent, 0, 80));
     win->setProperty("alwaysOnTop", initialLoaded.alwaysOnTop);
     win->setProperty("onAllDesktops", initialLoaded.onAllDesktops);
     win->setProperty("framelessMode", initialLoaded.framelessMode);
     win->setProperty("showRgbDots", initialLoaded.showRgbDots);
+    win->setProperty("showWindowTitle", initialLoaded.showWindowTitle);
     win->setProperty("_duckydeck_props_restored", true);
 
     QScreen* initialScreen = nullptr;
@@ -361,7 +395,8 @@ inline void ensure_oled_window_hooks(QWindow* win) {
     });
 
     auto saveSizeIfReady = [win]() {
-        if (!win || !win->isVisible()) {
+        if (app_shutting_down_ref().load() || oled_hide_in_progress_ref()
+            || !oled_user_wants_visible_ref() || !win || !win->isVisible()) {
             return;
         }
         if (!oled_restore_settled_ref()
@@ -410,7 +445,8 @@ inline void ensure_oled_window_hooks(QWindow* win) {
 inline QWindow* find_oled_widget_window() {
     const auto windows = QGuiApplication::topLevelWindows();
     for (QWindow* w : windows) {
-        if (w && w->objectName() == QStringLiteral("duckydeckOledWidgetWindow")) {
+        if (w && w->objectName() == QStringLiteral("duckydeckOledWidgetWindow")
+            && w->property("targetDeviceId").toString().isEmpty()) {
             ensure_oled_window_hooks(w);
             return w;
         }
@@ -420,8 +456,16 @@ inline QWindow* find_oled_widget_window() {
 
 inline void save_oled_widget_appearance_now() {
     if (QWindow* win = find_oled_widget_window()) {
+        if (!win->property("_duckydeck_props_restored").toBool()) {
+            return;
+        }
         OledWidgetGeometryState st = load_oled_widget_geometry();
+        st.visible = oled_user_wants_visible_ref();
         sync_oled_widget_props_from_window(win, st);
+        if (win->isVisible() && win->width() >= 180 && win->height() >= 220) {
+            st.width = std::clamp(win->width(), 184, 1600);
+            st.height = std::clamp(win->height(), 240, 1600);
+        }
         save_oled_widget_geometry(st);
     }
 }
@@ -434,8 +478,15 @@ inline QRect restore_oled_widget_geometry_now() {
     oled_expected_restore_rect_ref() = target;
     oled_restore_settled_ref() = false;
 
+    QWindow* win = find_oled_widget_window();
     OledWidgetGeometryState resolved = loaded;
-    resolved.visible = true;
+    if (!oled_hide_in_progress_ref()
+        && (oled_user_wants_visible_ref() || (win && win->isVisible()))) {
+        oled_user_wants_visible_ref() = true;
+        resolved.visible = true;
+    } else {
+        resolved.visible = oled_user_wants_visible_ref();
+    }
     if (!loaded.hasPosition) {
         resolved.hasPosition = true;
         resolved.x = target.x();
@@ -446,7 +497,7 @@ inline QRect restore_oled_widget_geometry_now() {
     }
     resolved.width = target.width();
     resolved.height = target.height();
-    if (QWindow* win = find_oled_widget_window()) {
+    if (win) {
         sync_oled_widget_props_from_window(win, resolved);
         if (win->transientParent() != nullptr && !win->isVisible()) {
             win->setTransientParent(nullptr);
@@ -467,7 +518,9 @@ inline QRect restore_oled_widget_geometry_now() {
 
 inline void record_oled_widget_geometry_from_kwin(int x, int y, int width, int height) {
     QWindow* win = find_oled_widget_window();
-    if (!win || !win->isVisible() || (win->windowStates() & Qt::WindowMinimized)) {
+    if (app_shutting_down_ref().load() || oled_hide_in_progress_ref()
+        || !oled_user_wants_visible_ref() || !win || !win->isVisible()
+        || (win->windowStates() & Qt::WindowMinimized)) {
         return;
     }
     if (width < 180 || height < 220) {
@@ -850,6 +903,8 @@ inline QRect restore_main_window_geometry_now() {
 }
 
 inline void show_oled_widget_window() {
+    oled_hide_in_progress_ref() = false;
+    oled_user_wants_visible_ref() = true;
     if (QWindow* win = find_oled_widget_window()) {
         if (!win->isVisible() && win->transientParent() != nullptr) {
             win->setTransientParent(nullptr);
@@ -872,15 +927,30 @@ inline void show_oled_widget_window() {
 }
 
 inline void hide_oled_widget_window() {
+    oled_hide_in_progress_ref() = true;
+    oled_user_wants_visible_ref() = false;
     OledWidgetGeometryState st = load_oled_widget_geometry();
     st.visible = false;
     if (QWindow* win = find_oled_widget_window()) {
         sync_oled_widget_props_from_window(win, st);
+        if (win->width() >= 180 && win->height() >= 220) {
+            st.width = std::clamp(win->width(), 184, 1600);
+            st.height = std::clamp(win->height(), 240, 1600);
+        }
+        if (QGuiApplication::platformName() != QStringLiteral("wayland") && win->isVisible()) {
+            st.x = win->x();
+            st.y = win->y();
+            st.hasPosition = true;
+            if (QScreen* scr = find_screen_for_rect(st.x, st.y, st.width, st.height, st.screenName)) {
+                st.screenName = scr->name();
+            }
+        }
         save_oled_widget_geometry(st);
         win->hide();
     } else {
         save_oled_widget_geometry(st);
     }
+    oled_hide_in_progress_ref() = false;
 }
 
 inline void toggle_oled_widget_window() {
@@ -958,11 +1028,13 @@ inline void show_about_window() {
 }
 
 inline void quit_duckydeck_application() {
+    app_shutting_down_ref().store(true);
     save_oled_widget_appearance_now();
     QCoreApplication::quit();
 }
 
 inline void restart_duckydeck_application() {
+    app_shutting_down_ref().store(true);
     save_oled_widget_appearance_now();
     QWindow* win = find_main_window();
     const bool wasHiddenToTray =
@@ -1792,6 +1864,30 @@ protected:
         if (!watched->isWindowType()) {
             return false;
         }
+        if (evType == QEvent::Close) {
+            if (QWindow* win = qobject_cast<QWindow*>(watched)) {
+                const bool isPrimaryOledWidget =
+                    win->objectName() == QStringLiteral("duckydeckOledWidgetWindow")
+                    && win->property("targetDeviceId").toString().isEmpty();
+                if (isPrimaryOledWidget) {
+                    if (app_shutting_down_ref().load()) {
+                        save_oled_widget_appearance_now();
+                        return false;
+                    }
+                    hide_oled_widget_window();
+                    event->accept();
+                    return true;
+                }
+                if (is_candidate_main_window(win) && app_shutting_down_ref().load()) {
+                    save_main_window_geometry_from_window(win);
+                    win->hide();
+                    event->accept();
+                    QCoreApplication::quit();
+                    return true;
+                }
+            }
+            return false;
+        }
         if (evType == QEvent::Show || evType == QEvent::PlatformSurface || evType == QEvent::Hide) {
             if (QQuickWindow* qw = qobject_cast<QQuickWindow*>(watched)) {
                 if (qw->objectName() != QStringLiteral("duckydeckOledWidgetWindow")) {
@@ -1989,6 +2085,17 @@ inline void ensure_global_key_filter() {
     }
 }
 
+inline void mark_app_shutting_down() {
+    app_shutting_down_ref().store(true);
+    save_oled_widget_appearance_now();
+    if (QWindow* mainWin = find_main_window()) {
+        save_main_window_geometry_from_window(mainWin);
+    }
+    if (QCoreApplication::instance()) {
+        QCoreApplication::quit();
+    }
+}
+
 } // namespace duckydeck
 
 template <typename ControllerT>
@@ -2045,6 +2152,34 @@ inline void duckydeck_hide_main_window() {
 
 inline void duckydeck_toggle_oled_widget() {
     duckydeck::toggle_oled_widget_window();
+}
+
+inline void duckydeck_hide_oled_widget() {
+    if (QCoreApplication::instance()
+        && QThread::currentThread() != QCoreApplication::instance()->thread()) {
+        QMetaObject::invokeMethod(
+            QCoreApplication::instance(),
+            []() { duckydeck::hide_oled_widget_window(); },
+            Qt::QueuedConnection
+        );
+        return;
+    }
+    duckydeck::hide_oled_widget_window();
+}
+
+inline void duckydeck_mark_app_shutting_down() {
+    duckydeck::app_shutting_down_ref().store(true);
+    if (QCoreApplication::instance()) {
+        if (QThread::currentThread() != QCoreApplication::instance()->thread()) {
+            QMetaObject::invokeMethod(
+                QCoreApplication::instance(),
+                []() { duckydeck::mark_app_shutting_down(); },
+                Qt::QueuedConnection
+            );
+        } else {
+            duckydeck::mark_app_shutting_down();
+        }
+    }
 }
 
 inline void duckydeck_restore_oled_widget_geometry() {
@@ -2413,6 +2548,7 @@ inline void duckydeck_qt_msg_handler(QtMsgType type, const QMessageLogContext& c
 }
 
 inline int duckydeck_run_app(bool start_minimized) {
+    duckydeck::app_shutting_down_ref().store(false);
     if (!prev_qt_msg_handler()) {
         prev_qt_msg_handler() = qInstallMessageHandler(duckydeck_qt_msg_handler);
     }
@@ -2461,8 +2597,23 @@ inline int duckydeck_run_app(bool start_minimized) {
     QGuiApplication::setApplicationDisplayName(QStringLiteral("DuckyDeck Studio"));
     QGuiApplication::setDesktopFileName(QStringLiteral("io.github.duckydeck.Studio"));
     QGuiApplication::setQuitOnLastWindowClosed(false);
+    QObject::connect(&app, &QCoreApplication::aboutToQuit, &app, []() {
+        duckydeck::app_shutting_down_ref().store(true);
+        duckydeck::save_oled_widget_appearance_now();
+    });
 
 #ifndef QT_NO_SESSIONMANAGER
+    QObject::connect(
+        &app,
+        &QGuiApplication::commitDataRequest,
+        &app,
+        [](QSessionManager& manager) {
+            (void)manager;
+            duckydeck::app_shutting_down_ref().store(true);
+            duckydeck::save_oled_widget_appearance_now();
+        },
+        Qt::DirectConnection
+    );
     if (app.isSessionRestored()) {
         start_minimized = true;
         qputenv("DUCKYDECK_START_MINIMIZED", "1");
@@ -2583,6 +2734,64 @@ inline int duckydeck_run_app(bool start_minimized) {
             });
         } else {
             duckydeck::show_main_window();
+        }
+        if (qEnvironmentVariable("DUCKYDECK_OLED_PERSIST_TEST") == QStringLiteral("1")) {
+            QWindow* oledWin = duckydeck::find_oled_widget_window();
+            if (!oledWin) {
+                qWarning("OLED persist test failed: oledWin not found");
+                return 1;
+            }
+            duckydeck::show_oled_widget_window();
+            QCoreApplication::processEvents();
+            oledWin->setProperty("showWindowTitle", false);
+            oledWin->setProperty("transparencyPercent", 80);
+            oledWin->setProperty("framelessMode", false);
+            duckydeck::save_oled_widget_appearance_now();
+            QCoreApplication::processEvents();
+
+            const duckydeck::OledWidgetGeometryState opened =
+                duckydeck::load_oled_widget_geometry();
+            if (!opened.visible || opened.showWindowTitle || opened.transparencyPercent != 80
+                || opened.framelessMode) {
+                qWarning("OLED persist test failed after show + appearance save");
+                return 1;
+            }
+
+            QCloseEvent closeEv;
+            QCoreApplication::sendEvent(oledWin, &closeEv);
+            QCoreApplication::processEvents();
+
+            const duckydeck::OledWidgetGeometryState closed =
+                duckydeck::load_oled_widget_geometry();
+            if (oledWin->isVisible() || closed.visible || closed.showWindowTitle
+                || closed.transparencyPercent != 80 || closed.framelessMode) {
+                qWarning("OLED persist test failed after user QCloseEvent");
+                return 1;
+            }
+
+            duckydeck::record_oled_widget_geometry_from_kwin(200, 200, 320, 420);
+            const duckydeck::OledWidgetGeometryState afterLateKwin =
+                duckydeck::load_oled_widget_geometry();
+            if (afterLateKwin.visible) {
+                qWarning("OLED persist test failed: late KWin geometry flipped visible=true");
+                return 1;
+            }
+
+            duckydeck::show_oled_widget_window();
+            QCoreApplication::processEvents();
+            duckydeck::app_shutting_down_ref().store(true);
+            QCloseEvent shutdownCloseEv;
+            QCoreApplication::sendEvent(oledWin, &shutdownCloseEv);
+            QCoreApplication::processEvents();
+
+            const duckydeck::OledWidgetGeometryState afterShutdown =
+                duckydeck::load_oled_widget_geometry();
+            if (!afterShutdown.visible || afterShutdown.showWindowTitle
+                || afterShutdown.transparencyPercent != 80 || afterShutdown.framelessMode) {
+                qWarning("OLED persist test failed after OS shutdown QCloseEvent");
+                return 1;
+            }
+            return 0;
         }
         const bool shouldRestoreOledWidget =
             !isUiTestSuite

@@ -281,7 +281,15 @@ Kirigami.ApplicationWindow {
                     macroRecorderDialog.stopRecording()
                 }
                 if (w === oledDesktopWidget) {
-                    oledDesktopWidget.hide()
+                    if (deviceController) {
+                        deviceController.hideOledDesktopWidget()
+                    } else {
+                        oledDesktopWidget.hide()
+                        oledDesktopWidget.close()
+                        oledDesktopWidget.visible = false
+                    }
+                    root.lastPopupClosedByEsc = true
+                    return
                 }
                 w.close()
                 w.visible = false
@@ -297,7 +305,15 @@ Kirigami.ApplicationWindow {
                     macroRecorderDialog.stopRecording()
                 }
                 if (w === oledDesktopWidget) {
-                    oledDesktopWidget.hide()
+                    if (deviceController) {
+                        deviceController.hideOledDesktopWidget()
+                    } else {
+                        oledDesktopWidget.hide()
+                        oledDesktopWidget.close()
+                        oledDesktopWidget.visible = false
+                    }
+                    root.lastPopupClosedByEsc = true
+                    return
                 }
                 w.close()
                 w.visible = false

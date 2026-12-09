@@ -6,7 +6,7 @@ import org.kde.kirigami as Kirigami
 
 Window {
     id: oledWidgetWindow
-    objectName: "duckydeckOledWidgetWindow"
+    objectName: targetDeviceId.length === 0 ? "duckydeckOledWidgetWindow" : "duckydeckSecondaryOledWidgetWindow"
     title: {
         let suffix = ""
         if (!alwaysOnTop) suffix += " [Unpinned]"
@@ -151,6 +151,9 @@ Window {
 
     onShowWindowTitleChanged: {
         windowTitleIconCanvas.requestPaint()
+        if (controller && targetDeviceId.length === 0) {
+            controller.setOledWidgetKeepAbove(alwaysOnTop)
+        }
         isAdjustingExpansion = true
         const savedY = lockedTopY >= 0 ? lockedTopY : y
         if (showWindowTitle) {
@@ -172,13 +175,13 @@ Window {
 
     onTransparencyPercentChanged: {
         transparencyIconCanvas.requestPaint()
-        if (controller) {
+        if (controller && targetDeviceId.length === 0) {
             controller.setOledWidgetKeepAbove(alwaysOnTop)
         }
     }
 
     onShowRgbDotsChanged: {
-        if (controller) {
+        if (controller && targetDeviceId.length === 0) {
             controller.setOledWidgetKeepAbove(alwaysOnTop)
         }
     }
@@ -191,7 +194,7 @@ Window {
 
     onFramelessModeChanged: {
         titlebarIconCanvas.requestPaint()
-        if (controller) {
+        if (controller && targetDeviceId.length === 0) {
             controller.setOledWidgetKeepAbove(alwaysOnTop)
         }
     }
@@ -201,14 +204,14 @@ Window {
             showNormal()
             raise()
         }
-        if (controller) {
+        if (controller && targetDeviceId.length === 0) {
             controller.setOledWidgetKeepAbove(alwaysOnTop)
         }
         pinIconCanvas.requestPaint()
     }
 
     onOnAllDesktopsChanged: {
-        if (controller) {
+        if (controller && targetDeviceId.length === 0) {
             controller.setOledWidgetKeepAbove(alwaysOnTop)
         }
         allDesktopsIconCanvas.requestPaint()
@@ -260,7 +263,13 @@ Window {
         sequence: "Escape"
         context: Qt.WindowShortcut
         enabled: oledWidgetWindow.visible
-        onActivated: oledWidgetWindow.close()
+        onActivated: {
+            if (oledWidgetWindow.targetDeviceId.length === 0 && oledWidgetWindow.controller) {
+                oledWidgetWindow.controller.hideOledDesktopWidget()
+            } else {
+                oledWidgetWindow.close()
+            }
+        }
     }
 
     // Dynamic Window Title Footer expansion metrics

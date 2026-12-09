@@ -34,6 +34,13 @@
   <url type="bugtracker">https://github.com/russellmilliner/duckydeck-studio/issues</url>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="0.1.26" date="2026-12-08">
+      <description>
+        <p>OLED desktop widget persistence: persist visible=false on titlebar close, Alt+F4, taskbar close, Escape, and popup close; guard late KWin/Qt geometry races; preserve open/closed state across Plasma 6 Wayland/logind shutdown and reboot; persist show_window_title and 0..80 transparency atomically via QSaveFile; add headless regression test.
+CI &amp; linting fixes: resolved shellcheck SC2038, migrated Linux CI to ubuntu-26.04 for native Qt6/KF6 packages, upgraded actions/checkout to v6, and aligned Main.qml qmllint with Qt 6.10.
+Dependency updates: updated 17 Rust crates including serde_json 1.0.157, rustls 0.23.48, http 1.6.0, hyper 1.13.1, and cc 1.13.0.</p>
+      </description>
+    </release>
     <release version="0.1.25" date="2026-11-25">
       <description>
         <p>Multi-language linting &amp; CI: added .qmllint.ini, rustfmt.toml, workspace Clippy lints, an 8-stage scripts/check.sh, GitHub Actions CI (.github/workflows/ci.yml), and a repo-managed .githooks/pre-commit hook.

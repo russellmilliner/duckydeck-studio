@@ -25,6 +25,8 @@ pub mod qobject {
         fn duckydeck_extract_qrc_user_guide(dest_path: &QString) -> bool;
         fn duckydeck_dispatch_ipc_command(command: &QString);
         fn duckydeck_toggle_oled_widget();
+        fn duckydeck_hide_oled_widget();
+        fn duckydeck_mark_app_shutting_down();
         fn duckydeck_restore_oled_widget_geometry();
         fn duckydeck_save_oled_widget_appearance();
         fn duckydeck_record_oled_geometry(x: i32, y: i32, width: i32, height: i32);
@@ -515,6 +517,9 @@ pub mod qobject {
 
         #[qinvokable]
         fn toggle_oled_desktop_widget(self: Pin<&mut DeviceController>);
+
+        #[qinvokable]
+        fn hide_oled_desktop_widget(self: Pin<&mut DeviceController>);
 
         #[qinvokable]
         fn set_oled_widget_keep_above(self: Pin<&mut DeviceController>, keep_above: bool);
