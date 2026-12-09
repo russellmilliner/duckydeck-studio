@@ -76,6 +76,14 @@ pub fn default_rest_api_port() -> u16 {
     28491
 }
 
+pub fn default_remote_link_port() -> u16 {
+    52007
+}
+
+pub fn default_remote_link_listen_address() -> String {
+    "0.0.0.0".to_string()
+}
+
 pub fn generate_rest_api_token() -> String {
     let mut buf = [0u8; 20];
     crate::paths::fill_os_random_bytes(&mut buf)
@@ -91,6 +99,10 @@ pub fn generate_rest_api_token() -> String {
 
 fn default_webhook_method() -> String {
     "POST".to_string()
+}
+
+fn default_remote_link_mode() -> String {
+    "off".to_string()
 }
 
 fn default_webhook_headers() -> String {
@@ -152,6 +164,24 @@ pub struct PersistedSwitcherConfig {
     pub profile_webhook_headers: String,
     #[serde(default)]
     pub profile_webhook_body: String,
+    #[serde(default = "default_remote_link_mode")]
+    pub remote_link_mode: String,
+    #[serde(default)]
+    pub remote_link_host: String,
+    #[serde(default = "default_remote_link_port")]
+    pub remote_link_port: u16,
+    #[serde(default = "default_remote_link_listen_address")]
+    pub remote_link_listen_address: String,
+    #[serde(default)]
+    pub remote_link_viewer_apps: String,
+    #[serde(default)]
+    pub remote_link_viewer_titles: String,
+    #[serde(default)]
+    pub remote_link_viewer_ids: String,
+    #[serde(default)]
+    pub remote_link_sender_id: String,
+    #[serde(default)]
+    pub remote_link_secret: String,
     #[serde(default = "default_true")]
     pub autoswitch_enable_section_expanded: bool,
     #[serde(default = "default_true")]
@@ -201,6 +231,15 @@ pub struct SwitcherState {
     pub profile_webhook_url: String,
     pub profile_webhook_headers: String,
     pub profile_webhook_body: String,
+    pub remote_link_mode: String,
+    pub remote_link_host: String,
+    pub remote_link_port: u16,
+    pub remote_link_listen_address: String,
+    pub remote_link_viewer_apps: String,
+    pub remote_link_viewer_titles: String,
+    pub remote_link_viewer_ids: String,
+    pub remote_link_sender_id: String,
+    pub remote_link_secret: String,
     pub autoswitch_enable_section_expanded: bool,
     pub autoswitch_rule_editor_expanded: bool,
     pub modifier_switch_enabled: bool,
@@ -216,6 +255,33 @@ pub struct SwitcherState {
     pub last_switched_profile: u8,
     pub picker_armed: bool,
     pub loaded_from_disk: bool,
+    /// Off-thread snapshot of the loaded profile names keyed by profile number,
+    /// refreshed from the Qt thread whenever the profile list changes. Used to map
+    /// Remote link profile names to local profile numbers and back.
+    pub profile_name_index: std::collections::HashMap<u8, String>,
+}
+
+impl SwitcherState {
+    /// Rebuilds the off-thread profile-name snapshot from the Qt-thread profile list.
+    pub fn set_profile_name_index(&mut self, entries: Vec<(u8, String)>) {
+        self.profile_name_index = entries
+            .into_iter()
+            .filter(|(number, name)| *number >= 1 && !name.trim().is_empty())
+            .collect();
+    }
+
+    /// Resolves a (case-insensitive) profile name received over the remote link to a
+    /// profile number, mirroring `switch_profile_by_name`'s lookup semantics.
+    pub fn number_for_name(&self, name: &str) -> Option<u8> {
+        self.profile_name_index
+            .iter()
+            .find(|(_, profile_name)| profile_name.eq_ignore_ascii_case(name))
+            .map(|(number, _)| *number)
+    }
+
+    pub fn name_for_profile(&self, number: u8) -> Option<&str> {
+        self.profile_name_index.get(&number).map(String::as_str)
+    }
 }
 
 impl Default for SwitcherState {
@@ -254,6 +320,17 @@ impl Default for SwitcherState {
             } else {
                 cfg.profile_webhook_method.trim().to_ascii_uppercase()
             };
+            let remote_link_mode = crate::remote_link::normalize_mode(&cfg.remote_link_mode);
+            let remote_link_port = if cfg.remote_link_port < 1 {
+                default_remote_link_port()
+            } else {
+                cfg.remote_link_port
+            };
+            let remote_link_listen = if cfg.remote_link_listen_address.trim().is_empty() {
+                default_remote_link_listen_address()
+            } else {
+                cfg.remote_link_listen_address.trim().to_string()
+            };
             return Self {
                 enabled: cfg.enabled,
                 paused_for_editing: false,
@@ -284,6 +361,15 @@ impl Default for SwitcherState {
                 profile_webhook_url: cfg.profile_webhook_url.trim().to_string(),
                 profile_webhook_headers: cfg.profile_webhook_headers.trim().to_string(),
                 profile_webhook_body: cfg.profile_webhook_body,
+                remote_link_mode: remote_link_mode,
+                remote_link_host: cfg.remote_link_host.trim().to_string(),
+                remote_link_port: remote_link_port,
+                remote_link_listen_address: remote_link_listen,
+                remote_link_viewer_apps: cfg.remote_link_viewer_apps.trim().to_string(),
+                remote_link_viewer_titles: cfg.remote_link_viewer_titles.trim().to_string(),
+                remote_link_viewer_ids: cfg.remote_link_viewer_ids.trim().to_string(),
+                remote_link_sender_id: cfg.remote_link_sender_id.trim().to_string(),
+                remote_link_secret: cfg.remote_link_secret.clone(),
                 autoswitch_enable_section_expanded: cfg.autoswitch_enable_section_expanded,
                 autoswitch_rule_editor_expanded: cfg.autoswitch_rule_editor_expanded,
                 modifier_switch_enabled: cfg.modifier_switch_enabled,
@@ -299,6 +385,7 @@ impl Default for SwitcherState {
                 last_switched_profile: 0,
                 picker_armed: false,
                 loaded_from_disk: true,
+                profile_name_index: std::collections::HashMap::new(),
             };
         }
 
@@ -357,6 +444,15 @@ impl Default for SwitcherState {
             profile_webhook_url: String::new(),
             profile_webhook_headers: default_webhook_headers(),
             profile_webhook_body: String::new(),
+            remote_link_mode: "off".to_string(),
+            remote_link_host: String::new(),
+            remote_link_port: default_remote_link_port(),
+            remote_link_listen_address: default_remote_link_listen_address(),
+            remote_link_viewer_apps: String::new(),
+            remote_link_viewer_titles: String::new(),
+            remote_link_viewer_ids: String::new(),
+            remote_link_sender_id: String::new(),
+            remote_link_secret: String::new(),
             autoswitch_enable_section_expanded: true,
             autoswitch_rule_editor_expanded: true,
             modifier_switch_enabled: true,
@@ -372,6 +468,7 @@ impl Default for SwitcherState {
             last_switched_profile: 0,
             picker_armed: false,
             loaded_from_disk: false,
+            profile_name_index: std::collections::HashMap::new(),
         }
     }
 }
@@ -773,6 +870,15 @@ impl SwitcherState {
             profile_webhook_url: self.profile_webhook_url.clone(),
             profile_webhook_headers: self.profile_webhook_headers.clone(),
             profile_webhook_body: self.profile_webhook_body.clone(),
+            remote_link_mode: self.remote_link_mode.clone(),
+            remote_link_host: self.remote_link_host.clone(),
+            remote_link_port: self.remote_link_port,
+            remote_link_listen_address: self.remote_link_listen_address.clone(),
+            remote_link_viewer_apps: self.remote_link_viewer_apps.clone(),
+            remote_link_viewer_titles: self.remote_link_viewer_titles.clone(),
+            remote_link_viewer_ids: self.remote_link_viewer_ids.clone(),
+            remote_link_sender_id: self.remote_link_sender_id.clone(),
+            remote_link_secret: self.remote_link_secret.clone(),
             autoswitch_enable_section_expanded: self.autoswitch_enable_section_expanded,
             autoswitch_rule_editor_expanded: self.autoswitch_rule_editor_expanded,
             modifier_switch_enabled: self.modifier_switch_enabled,
@@ -795,5 +901,269 @@ impl SwitcherState {
             }
         }
         Ok(())
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Remote-mode profile store ("lite" mode: no duckyPad required)
+// ---------------------------------------------------------------------------
+
+/// Profiles authored/used while Remote Link is in Remote mode. That machine may
+/// have no duckyPad at all, so profiles persist on local disk next to
+/// `kwin_rules.json` instead of on a device SD card.
+pub const REMOTE_PROFILES_FILENAME: &str = "remote_profiles.json";
+
+/// A remote-mode profile is only an identity: a number and a name that must
+/// match a profile name on the Local instance. No button/slot configuration is
+/// stored — slot data belongs to whichever machine owns the duckyPad.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RemoteProfile {
+    pub number: u8,
+    pub name: String,
+}
+
+impl RemoteProfile {
+    /// Extract the identity from a full hardware profile, dropping all
+    /// button/slot configuration.
+    pub fn from_ducky(p: &DuckyProfile) -> Self {
+        Self {
+            number: p.number,
+            name: p.name.clone(),
+        }
+    }
+
+    /// Build a full profile shell with empty slots so the existing rules
+    /// engine, profile list UI, and broadcasting code keep working unchanged.
+    pub fn to_ducky(&self) -> DuckyProfile {
+        DuckyProfile {
+            number: self.number,
+            name: self.name.clone(),
+            ..DuckyProfile::default()
+        }
+    }
+}
+
+pub fn remote_profiles_file_path() -> PathBuf {
+    if let Ok(override_path) = std::env::var("DUCKYDECK_REMOTE_PROFILES_PATH") {
+        if !override_path.is_empty() {
+            return PathBuf::from(override_path);
+        }
+    }
+    if std::env::var("DUCKYDECK_UI_TEST_SUITE").as_deref() == Ok("1") {
+        return std::env::temp_dir()
+            .join(format!("duckydeck-ui-test-suite-{}", std::process::id()))
+            .join(REMOTE_PROFILES_FILENAME);
+    }
+    crate::paths::config_dir().join(REMOTE_PROFILES_FILENAME)
+}
+
+/// Loads the remote-mode profile list. Accepts the current slim
+/// `{number, name}` entries and also older entries that still carry full
+/// DuckyProfile objects (only the identity is kept); missing or unreadable
+/// files yield an empty list (a fresh remote instance starts with no profiles,
+/// same as a fresh install's device path).
+pub fn load_remote_profiles() -> Vec<RemoteProfile> {
+    let raw = match fs::read_to_string(remote_profiles_file_path()) {
+        Ok(raw) => raw,
+        Err(_) => return Vec::new(),
+    };
+    let parsed: Vec<serde_json::Value> = match serde_json::from_str(&raw) {
+        Ok(v) => v,
+        Err(_) => return Vec::new(),
+    };
+    parsed
+        .into_iter()
+        .filter_map(|v| serde_json::from_value::<RemoteProfile>(v).ok())
+        .filter(|p| !p.name.trim().is_empty())
+        .collect()
+}
+
+/// Loads the remote-mode profiles as full-profile shells (empty slots) for the
+/// rules engine and profile list UI.
+pub fn load_remote_profiles_as_ducky() -> Vec<DuckyProfile> {
+    load_remote_profiles()
+        .iter()
+        .map(|p| p.to_ducky())
+        .collect()
+}
+
+/// Atomically persists the remote-mode profile list, identities only.
+pub fn save_remote_profiles(profiles: &[RemoteProfile]) -> Result<(), String> {
+    let path = remote_profiles_file_path();
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|e| format!("Failed creating config dir: {e}"))?;
+    }
+    let json = serde_json::to_string_pretty(profiles)
+        .map_err(|e| format!("Failed serializing remote profiles: {e}"))?;
+    crate::paths::write_private_file_atomic(&path, json.as_bytes())
+        .map_err(|e| format!("Failed writing {}: {e}", path.display()))
+}
+
+/// Persists the identities of full hardware profiles (e.g. after an edit in
+/// the profile editor), dropping slot configuration.
+pub fn save_remote_profiles_from_ducky(profiles: &[DuckyProfile]) -> Result<(), String> {
+    let slim: Vec<RemoteProfile> = profiles.iter().map(RemoteProfile::from_ducky).collect();
+    save_remote_profiles(&slim)
+}
+
+// ---------------------------------------------------------------------------
+// Local-mode profile cache (stash while Remote mode is active)
+// ---------------------------------------------------------------------------
+
+/// Full-profile snapshot taken when the user leaves Local/Off mode for Remote
+/// mode, restored when they switch back. Local and Remote profiles are two
+/// separate sets of objects: while in Remote mode the local set is cached and
+/// hidden, and vice versa.
+pub const LOCAL_PROFILES_CACHE_FILENAME: &str = "local_profiles_cache.json";
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct LocalProfilesCache {
+    #[serde(default)]
+    pub serial: String,
+    #[serde(default)]
+    pub profiles: Vec<DuckyProfile>,
+}
+
+pub fn local_profiles_cache_path() -> PathBuf {
+    if let Ok(override_path) = std::env::var("DUCKYDECK_LOCAL_PROFILES_CACHE_PATH") {
+        if !override_path.is_empty() {
+            return PathBuf::from(override_path);
+        }
+    }
+    crate::paths::config_dir().join(LOCAL_PROFILES_CACHE_FILENAME)
+}
+
+/// Loads the stashed Local-mode profile snapshot, if any.
+pub fn load_local_profiles_cache() -> Option<LocalProfilesCache> {
+    let raw = fs::read_to_string(local_profiles_cache_path()).ok()?;
+    serde_json::from_str(&raw).ok()
+}
+
+/// Atomically stashes the Local-mode profile set before entering Remote mode.
+pub fn save_local_profiles_cache(serial: &str, profiles: &[DuckyProfile]) -> Result<(), String> {
+    let path = local_profiles_cache_path();
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|e| format!("Failed creating config dir: {e}"))?;
+    }
+    let cache = LocalProfilesCache {
+        serial: serial.to_string(),
+        profiles: profiles.to_vec(),
+    };
+    let json = serde_json::to_string_pretty(&cache)
+        .map_err(|e| format!("Failed serializing local profile cache: {e}"))?;
+    crate::paths::write_private_file_atomic(&path, json.as_bytes())
+        .map_err(|e| format!("Failed writing {}: {e}", path.display()))
+}
+
+/// The Remote Link mode as last persisted to disk. Consulted at startup before
+/// the live link service sets its in-memory mode, so the device refresh path can
+/// skip hardware requirements in Remote (lite) mode.
+pub fn persisted_remote_link_mode() -> crate::remote_link::RemoteLinkMode {
+    match SwitcherState::load_config_from_disk() {
+        Some(cfg) if !cfg.remote_link_mode.is_empty() => {
+            crate::remote_link::RemoteLinkMode::from_str(&cfg.remote_link_mode)
+        }
+        _ => crate::remote_link::RemoteLinkMode::Off,
+    }
+}
+
+#[cfg(test)]
+mod remote_store_tests {
+    use super::*;
+
+    #[test]
+    fn test_remote_profiles_round_trip() {
+        let dir = std::env::temp_dir().join(format!(
+            "duckydeck-remote-store-test-{}",
+            std::process::id()
+        ));
+        let path = dir.join(REMOTE_PROFILES_FILENAME);
+        std::env::set_var("DUCKYDECK_REMOTE_PROFILES_PATH", &path);
+        let _ = fs::remove_file(&path);
+
+        // Fresh remote instance: no file, empty list.
+        assert!(load_remote_profiles().is_empty());
+
+        let mut profile = DuckyProfile::default();
+        profile.number = 3;
+        profile.name = "Firefox".to_string();
+        save_remote_profiles_from_ducky(std::slice::from_ref(&profile)).expect("save must succeed");
+
+        // Only the identity is persisted — no slot data on disk.
+        let on_disk = fs::read_to_string(&path).unwrap();
+        assert!(!on_disk.contains("slots"));
+
+        let loaded = load_remote_profiles();
+        assert_eq!(loaded.len(), 1);
+        assert_eq!(loaded[0].number, 3);
+        assert_eq!(loaded[0].name, "Firefox");
+
+        // Older files carrying full DuckyProfile objects migrate: the
+        // identity survives, slot data is dropped.
+        fs::write(
+            &path,
+            r#"[{"number":7,"name":"Games","slots":{},"bg_color":[0,0,0],"dim_unused_keys":false,"preserved_config_lines":[]}]"#,
+        )
+        .unwrap();
+        let migrated = load_remote_profiles();
+        assert_eq!(migrated.len(), 1);
+        assert_eq!(migrated[0].number, 7);
+        assert_eq!(migrated[0].name, "Games");
+
+        // A corrupted file degrades to empty instead of panicking.
+        fs::write(&path, "not json at all").unwrap();
+        assert!(load_remote_profiles().is_empty());
+
+        let _ = fs::remove_file(&path);
+        std::env::remove_var("DUCKYDECK_REMOTE_PROFILES_PATH");
+    }
+
+    #[test]
+    fn test_local_profiles_cache_round_trip() {
+        let path = std::env::temp_dir().join(format!(
+            "duckydeck-local-cache-test-{}.json",
+            std::process::id()
+        ));
+        std::env::set_var("DUCKYDECK_LOCAL_PROFILES_CACHE_PATH", &path);
+        let _ = fs::remove_file(&path);
+
+        // No stash yet.
+        assert!(load_local_profiles_cache().is_none());
+
+        let mut profile = DuckyProfile::default();
+        profile.number = 2;
+        profile.name = "Local Set".to_string();
+        save_local_profiles_cache("SN123", std::slice::from_ref(&profile))
+            .expect("save must succeed");
+
+        let cache = load_local_profiles_cache().expect("cache must load");
+        assert_eq!(cache.serial, "SN123");
+        assert_eq!(cache.profiles.len(), 1);
+        assert_eq!(cache.profiles[0].name, "Local Set");
+
+        // A corrupted file degrades to None instead of panicking.
+        fs::write(&path, "garbage").unwrap();
+        assert!(load_local_profiles_cache().is_none());
+
+        let _ = fs::remove_file(&path);
+        std::env::remove_var("DUCKYDECK_LOCAL_PROFILES_CACHE_PATH");
+    }
+
+    /// Remote mode is derived from the persisted mode string, including the
+    /// pre-rename legacy values, so a restart in Remote (lite) mode keeps
+    /// working without a duckyPad.
+    #[test]
+    fn test_remote_mode_from_legacy_persisted_strings() {
+        use crate::remote_link::RemoteLinkMode;
+        for (raw, expected) in [
+            ("remote", RemoteLinkMode::Remote),
+            ("local", RemoteLinkMode::Local),
+            ("sender", RemoteLinkMode::Remote),
+            ("receiver", RemoteLinkMode::Local),
+            ("off", RemoteLinkMode::Off),
+            ("", RemoteLinkMode::Off),
+        ] {
+            assert_eq!(RemoteLinkMode::from_str(raw), expected, "raw: {raw}");
+        }
     }
 }

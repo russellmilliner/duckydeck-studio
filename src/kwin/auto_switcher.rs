@@ -1,4 +1,4 @@
-mod config;
+pub mod config;
 mod icons;
 mod kde_integration;
 mod kwin_dbus;

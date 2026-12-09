@@ -19,6 +19,11 @@ Window {
     minimumHeight: 264
     visible: false
     color: "transparent"
+    // OS-level window opacity (DWM layered windows on Windows): fades the whole
+    // widget uniformly without scene-graph layer artifacts. Item-level
+    // opacity + layer.enabled produced hard-edged opaque seams on the
+    // Windows D3D11 backend.
+    opacity: windowOpacity
 
     property var controller: null
     property string targetDeviceId: ""
@@ -577,8 +582,6 @@ Window {
                 : (oledWidgetWindow.alwaysOnTop
                     ? Kirigami.Theme.highlightColor
                     : Qt.alpha(Kirigami.Theme.textColor, 0.25)))
-        opacity: oledWidgetWindow.windowOpacity
-        layer.enabled: oledWidgetWindow.windowOpacity < 0.999
 
         // Top Compact Header & Drag Handle
         Rectangle {

@@ -136,6 +136,16 @@ pub mod qobject {
         #[qproperty(bool, rest_api_require_auth)]
         #[qproperty(QString, rest_api_token)]
         #[qproperty(QString, rest_api_status)]
+        #[qproperty(QString, remote_link_mode)]
+        #[qproperty(QString, remote_link_host)]
+        #[qproperty(i32, remote_link_port)]
+        #[qproperty(QString, remote_link_listen_address)]
+        #[qproperty(QString, remote_link_viewer_apps)]
+        #[qproperty(QString, remote_link_viewer_titles)]
+        #[qproperty(QString, remote_link_viewer_ids)]
+        #[qproperty(QString, remote_link_sender_id)]
+        #[qproperty(QString, remote_link_secret)]
+        #[qproperty(QString, remote_link_status)]
         #[qproperty(bool, firmware_fetch_busy)]
         #[qproperty(bool, show_first_run_dialog)]
         #[qproperty(QString, onboarding_state_json)]
@@ -831,6 +841,21 @@ pub mod qobject {
         fn reset_rest_api_defaults(self: Pin<&mut DeviceController>) -> QString;
 
         #[qinvokable]
+        #[cxx_name = "applyRemoteLinkConfig"]
+        fn apply_remote_link_config(
+            self: Pin<&mut DeviceController>,
+            mode: QString,
+            host: QString,
+            port: i32,
+            listen_address: QString,
+            viewer_apps: QString,
+            viewer_titles: QString,
+            viewer_ids: QString,
+            secret: QString,
+            sender_id: QString,
+        ) -> bool;
+
+        #[qinvokable]
         #[cxx_name = "getGlobalProfileWebhookJson"]
         fn get_global_profile_webhook_json(self: &DeviceController) -> QString;
 
@@ -1240,6 +1265,16 @@ pub struct DeviceControllerRust {
     pub(crate) rest_api_require_auth: bool,
     pub(crate) rest_api_token: QString,
     pub(crate) rest_api_status: QString,
+    pub(crate) remote_link_mode: QString,
+    pub(crate) remote_link_host: QString,
+    pub(crate) remote_link_port: i32,
+    pub(crate) remote_link_listen_address: QString,
+    pub(crate) remote_link_viewer_apps: QString,
+    pub(crate) remote_link_viewer_titles: QString,
+    pub(crate) remote_link_viewer_ids: QString,
+    pub(crate) remote_link_sender_id: QString,
+    pub(crate) remote_link_secret: QString,
+    pub(crate) remote_link_status: QString,
     pub(crate) firmware_fetch_busy: bool,
     pub(crate) show_first_run_dialog: bool,
     pub(crate) onboarding_state_json: QString,
@@ -1549,6 +1584,16 @@ impl Default for DeviceControllerRust {
         } else {
             "Disabled".to_string()
         };
+        let remote_link_mode = switcher.remote_link_mode.clone();
+        let remote_link_host = switcher.remote_link_host.clone();
+        let remote_link_port = switcher.remote_link_port as i32;
+        let remote_link_listen = switcher.remote_link_listen_address.clone();
+        let remote_link_viewer_apps = switcher.remote_link_viewer_apps.clone();
+        let remote_link_viewer_titles = switcher.remote_link_viewer_titles.clone();
+        let remote_link_viewer_ids = switcher.remote_link_viewer_ids.clone();
+        let remote_link_sender_id = switcher.remote_link_sender_id.clone();
+        let remote_link_secret = switcher.remote_link_secret.clone();
+        let remote_link_status = crate::remote_link::current_status();
         let saved_colors_json =
             serde_json::to_string(&switcher.saved_colors).unwrap_or_else(|_| "[]".to_string());
         let saved_color_names_json =
@@ -1712,6 +1757,16 @@ impl Default for DeviceControllerRust {
             rest_api_require_auth: rest_auth,
             rest_api_token: QString::from(&rest_token),
             rest_api_status: QString::from(&rest_status),
+            remote_link_mode: QString::from(&remote_link_mode),
+            remote_link_host: QString::from(&remote_link_host),
+            remote_link_port: remote_link_port,
+            remote_link_listen_address: QString::from(&remote_link_listen),
+            remote_link_viewer_apps: QString::from(&remote_link_viewer_apps),
+            remote_link_viewer_titles: QString::from(&remote_link_viewer_titles),
+            remote_link_viewer_ids: QString::from(&remote_link_viewer_ids),
+            remote_link_sender_id: QString::from(&remote_link_sender_id),
+            remote_link_secret: QString::from(&remote_link_secret),
+            remote_link_status: QString::from(&remote_link_status),
             firmware_fetch_busy: false,
             show_first_run_dialog: show_first_run,
             onboarding_state_json: QString::from(&onboarding_json),
@@ -2406,6 +2461,13 @@ impl qobject::DeviceController {
                     if s.default_profile != Some(fb) {
                         s.default_profile = Some(fb);
                     }
+                    // Keep the off-thread Remote link profile-name snapshot current.
+                    s.set_profile_name_index(
+                        rust.profiles
+                            .iter()
+                            .map(|p| (p.number, p.name.clone()))
+                            .collect(),
+                    );
                     (
                         s.rules.clone(),
                         s.modifier_rules.clone(),
@@ -2654,6 +2716,92 @@ impl qobject::DeviceController {
 
     pub fn reset_rest_api_defaults(self: Pin<&mut Self>) -> QString {
         crate::bridge::rest_routes::reset_rest_api_defaults_impl(self)
+    }
+
+    pub(crate) fn sync_remote_link_properties_from_state(mut self: Pin<&mut Self>) {
+        let (
+            remote_link_mode,
+            remote_link_host,
+            remote_link_port,
+            remote_link_listen,
+            remote_link_viewer_apps,
+            remote_link_viewer_titles,
+            remote_link_viewer_ids,
+            remote_link_sender_id,
+            remote_link_secret,
+        ) = {
+            let rust = self.rust();
+            if let Ok(sw) = rust.switcher_state.lock() {
+                (
+                    sw.remote_link_mode.clone(),
+                    sw.remote_link_host.clone(),
+                    sw.remote_link_port,
+                    sw.remote_link_listen_address.clone(),
+                    sw.remote_link_viewer_apps.clone(),
+                    sw.remote_link_viewer_titles.clone(),
+                    sw.remote_link_viewer_ids.clone(),
+                    sw.remote_link_sender_id.clone(),
+                    sw.remote_link_secret.clone(),
+                )
+            } else {
+                (
+                    "off".to_string(),
+                    String::new(),
+                    crate::remote_link::DEFAULT_PORT,
+                    "0.0.0.0".to_string(),
+                    String::new(),
+                    String::new(),
+                    String::new(),
+                    String::new(),
+                    String::new(),
+                )
+            }
+        };
+        self.as_mut()
+            .set_remote_link_mode(QString::from(&remote_link_mode));
+        self.as_mut()
+            .set_remote_link_host(QString::from(&remote_link_host));
+        self.as_mut().set_remote_link_port(remote_link_port as i32);
+        self.as_mut()
+            .set_remote_link_listen_address(QString::from(&remote_link_listen));
+        self.as_mut()
+            .set_remote_link_viewer_apps(QString::from(&remote_link_viewer_apps));
+        self.as_mut()
+            .set_remote_link_viewer_titles(QString::from(&remote_link_viewer_titles));
+        self.as_mut()
+            .set_remote_link_viewer_ids(QString::from(&remote_link_viewer_ids));
+        self.as_mut()
+            .set_remote_link_sender_id(QString::from(&remote_link_sender_id));
+        self.as_mut()
+            .set_remote_link_secret(QString::from(&remote_link_secret));
+        self.as_mut()
+            .set_remote_link_status(QString::from(&crate::remote_link::current_status()));
+    }
+
+    pub fn apply_remote_link_config(
+        mut self: Pin<&mut Self>,
+        mode: QString,
+        host: QString,
+        port: i32,
+        listen_address: QString,
+        viewer_apps: QString,
+        viewer_titles: QString,
+        viewer_ids: QString,
+        secret: QString,
+        sender_id: QString,
+    ) -> bool {
+        crate::bridge::remote_link_ops::apply_remote_link_config_impl(
+            self.as_mut(),
+            mode,
+            host,
+            port,
+            listen_address,
+            viewer_apps,
+            viewer_titles,
+            viewer_ids,
+            secret,
+            sender_id,
+        )
     }
 
     pub fn handle_rest_api_request(

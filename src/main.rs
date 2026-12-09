@@ -13,6 +13,7 @@ pub mod bridge {
     pub mod firmware_ha_ops;
     pub mod hotplug_loop;
     pub mod profile_ops;
+    pub mod remote_link_ops;
     pub mod rest_routes;
     pub mod sd_ops;
     pub mod serialize;
@@ -34,6 +35,7 @@ pub mod ai {
     pub mod web_shortcuts;
 }
 pub mod api_server;
+pub mod remote_link;
 pub mod updater;
 
 pub use duckydeck_core::paths;
@@ -1689,6 +1691,40 @@ mod ui_test_suite {
     use super::*;
 
     #[test]
+    fn test_all_qml_files_are_registered_in_build_script() {
+        let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let build_rs =
+            std::fs::read_to_string(manifest_dir.join("build.rs")).expect("read build.rs");
+
+        // Every top-level QML component must be registered in build.rs (QML module
+        // member or qrc resource). An unregistered file compiles fine but the
+        // release app fails at engine load with "... is not a type" — a failure
+        // the --version smoke test never sees.
+        let mut disk_files: Vec<String> = std::fs::read_dir(manifest_dir.join("src/qml"))
+            .expect("src/qml must exist")
+            .filter_map(|entry| {
+                let path = entry.ok()?.path();
+                if path.extension().and_then(|e| e.to_str()) == Some("qml") {
+                    path.file_name().map(|n| n.to_string_lossy().into_owned())
+                } else {
+                    None
+                }
+            })
+            .collect();
+        disk_files.sort();
+
+        assert!(!disk_files.is_empty(), "src/qml must contain QML files");
+        for name in &disk_files {
+            let needle = format!("\"src/qml/{name}\"");
+            assert!(
+                build_rs.contains(&needle),
+                "{name} exists in src/qml but is not registered in build.rs; \
+                 the packaged app will fail to load it at startup"
+            );
+        }
+    }
+
+    #[test]
     fn test_openapi_and_swagger_specs_are_valid() {
         let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
 
@@ -1962,6 +1998,13 @@ mod ui_test_suite {
             .env("DUCKYDECK_UI_TEST_SUBPROC", "1")
             .env("DUCKYDECK_UI_TEST_SUITE", "1")
             .env("DUCKYDECK_UI_TEST_REPORT", &report_path)
+            // The child runs the whole Qt app on its libtest thread, whose default
+            // stack (RUST_MIN_STACK, ~2 MiB) is far too small — the /STACK PE header
+            // only covers the main thread. Match the linker's 16 MiB reservation.
+            .env(
+                "RUST_MIN_STACK",
+                std::env::var("RUST_MIN_STACK").unwrap_or_else(|_| "16777216".to_string()),
+            )
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
@@ -2190,6 +2233,10 @@ mod ui_test_suite {
         );
     }
 
+    // Skipped on Windows: the subprocess persists via
+    // QStandardPaths::GenericConfigLocation, which honors XDG_CONFIG_HOME only
+    // on Linux, so the parent would read the wrong (temp) directory here.
+    #[cfg(not(target_os = "windows"))]
     #[test]
     fn test_oled_widget_close_and_shutdown_persistence() {
         use std::io::Read;

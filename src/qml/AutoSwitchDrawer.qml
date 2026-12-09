@@ -776,14 +776,24 @@ Window {
 
                                 QQC2.Switch {
                                     id: masterEnableSwitch
+                                    readonly property bool remoteMode: drawerRoot.controller
+                                        && drawerRoot.controller.remoteLinkMode === "remote"
                                     Layout.fillWidth: true
                                     Layout.minimumWidth: 0
-                                    checked: drawerRoot.controller ? drawerRoot.controller.autoSwitchEnabled : true
-                                    text: qsTr("Enable Automatic Profile Switching on Window Focus")
+                                    // Remote (lite) mode exists to broadcast auto-switches, so
+                                    // the switch is pinned on and not user-toggleable.
+                                    checked: remoteMode
+                                        ? true
+                                        : (drawerRoot.controller ? drawerRoot.controller.autoSwitchEnabled : true)
+                                    enabled: !remoteMode
+                                    text: remoteMode
+                                        ? qsTr("Enable Automatic Profile Switching on Window Focus (always on in Remote mode)")
+                                        : qsTr("Enable Automatic Profile Switching on Window Focus")
                                     font.bold: true
                                     font.pointSize: 10.5 * drawerRoot.fontScale
+                                    opacity: remoteMode ? 0.7 : 1.0
                                     onToggled: {
-                                        if (drawerRoot.controller) {
+                                        if (drawerRoot.controller && !remoteMode) {
                                             const fbNum = drawerRoot.fallbackNumbers[fallbackCombo.currentIndex] || 0
                                             drawerRoot.controller.setAutoSwitchConfig(checked, fbNum)
                                         }
