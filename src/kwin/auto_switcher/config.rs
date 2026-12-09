@@ -651,6 +651,7 @@ pub fn load_device_rules_for_serial(
 pub fn sync_host_companion_configs_if_needed() {
     if std::env::var("DUCKYDECK_UI_TEST_SUITE").as_deref() == Ok("1")
         || std::env::var("DUCKYDECK_DEMO_SHOWCASE").as_deref() == Ok("1")
+        || std::env::var("DUCKYDECK_OLED_PERSIST_TEST").as_deref() == Ok("1")
     {
         return;
     }

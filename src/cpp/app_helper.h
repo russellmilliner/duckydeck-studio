@@ -2565,7 +2565,13 @@ inline int duckydeck_run_app(bool start_minimized) {
         qputenv("QT_SCALE_FACTOR", "1");
         qputenv("QT_AUTO_SCREEN_SCALE_FACTOR", "0");
     }
-    const bool isUiTestSuite = qEnvironmentVariable("DUCKYDECK_UI_TEST_SUITE") == QStringLiteral("1");
+    const bool isOledPersistTest =
+        qEnvironmentVariable("DUCKYDECK_OLED_PERSIST_TEST") == QStringLiteral("1");
+    if (isOledPersistTest) {
+        qunsetenv("DUCKYDECK_UI_TEST_SUITE");
+    }
+    const bool isUiTestSuite = !isOledPersistTest
+        && qEnvironmentVariable("DUCKYDECK_UI_TEST_SUITE") == QStringLiteral("1");
     if (isUiTestSuite) {
         qputenv("DUCKYDECK_UI_TEST_SUITE", "1");
         const QString reportPath = qEnvironmentVariable("DUCKYDECK_UI_TEST_REPORT");
@@ -2753,7 +2759,15 @@ inline int duckydeck_run_app(bool start_minimized) {
                 duckydeck::load_oled_widget_geometry();
             if (!opened.visible || opened.showWindowTitle || opened.transparencyPercent != 80
                 || opened.framelessMode) {
-                qWarning("OLED persist test failed after show + appearance save");
+                qWarning(
+                    "OLED persist test failed after show + appearance save (visible=%d wantsVisible=%d winVisible=%d showWindowTitle=%d transparencyPercent=%d framelessMode=%d)",
+                    static_cast<int>(opened.visible),
+                    static_cast<int>(duckydeck::oled_user_wants_visible_ref()),
+                    static_cast<int>(oledWin->isVisible()),
+                    static_cast<int>(opened.showWindowTitle),
+                    opened.transparencyPercent,
+                    static_cast<int>(opened.framelessMode)
+                );
                 return 1;
             }
 
@@ -2765,7 +2779,15 @@ inline int duckydeck_run_app(bool start_minimized) {
                 duckydeck::load_oled_widget_geometry();
             if (oledWin->isVisible() || closed.visible || closed.showWindowTitle
                 || closed.transparencyPercent != 80 || closed.framelessMode) {
-                qWarning("OLED persist test failed after user QCloseEvent");
+                qWarning(
+                    "OLED persist test failed after user QCloseEvent (visible=%d wantsVisible=%d winVisible=%d showWindowTitle=%d transparencyPercent=%d framelessMode=%d)",
+                    static_cast<int>(closed.visible),
+                    static_cast<int>(duckydeck::oled_user_wants_visible_ref()),
+                    static_cast<int>(oledWin->isVisible()),
+                    static_cast<int>(closed.showWindowTitle),
+                    closed.transparencyPercent,
+                    static_cast<int>(closed.framelessMode)
+                );
                 return 1;
             }
 
@@ -2773,7 +2795,12 @@ inline int duckydeck_run_app(bool start_minimized) {
             const duckydeck::OledWidgetGeometryState afterLateKwin =
                 duckydeck::load_oled_widget_geometry();
             if (afterLateKwin.visible) {
-                qWarning("OLED persist test failed: late KWin geometry flipped visible=true");
+                qWarning(
+                    "OLED persist test failed: late KWin geometry flipped visible=true (visible=%d wantsVisible=%d winVisible=%d)",
+                    static_cast<int>(afterLateKwin.visible),
+                    static_cast<int>(duckydeck::oled_user_wants_visible_ref()),
+                    static_cast<int>(oledWin->isVisible())
+                );
                 return 1;
             }
 
@@ -2788,7 +2815,15 @@ inline int duckydeck_run_app(bool start_minimized) {
                 duckydeck::load_oled_widget_geometry();
             if (!afterShutdown.visible || afterShutdown.showWindowTitle
                 || afterShutdown.transparencyPercent != 80 || afterShutdown.framelessMode) {
-                qWarning("OLED persist test failed after OS shutdown QCloseEvent");
+                qWarning(
+                    "OLED persist test failed after OS shutdown QCloseEvent (visible=%d wantsVisible=%d winVisible=%d showWindowTitle=%d transparencyPercent=%d framelessMode=%d)",
+                    static_cast<int>(afterShutdown.visible),
+                    static_cast<int>(duckydeck::oled_user_wants_visible_ref()),
+                    static_cast<int>(oledWin->isVisible()),
+                    static_cast<int>(afterShutdown.showWindowTitle),
+                    afterShutdown.transparencyPercent,
+                    static_cast<int>(afterShutdown.framelessMode)
+                );
                 return 1;
             }
             return 0;

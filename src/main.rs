@@ -2202,7 +2202,7 @@ mod ui_test_suite {
             std::process::exit(code);
         }
 
-        let temp_xdg = std::env::temp_dir().join(format!(
+        let temp_root = std::env::temp_dir().join(format!(
             "duckydeck-oled-persist-test-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
@@ -2210,8 +2210,20 @@ mod ui_test_suite {
                 .map(|d| d.as_secs())
                 .unwrap_or(0)
         ));
-        let _ = std::fs::remove_dir_all(&temp_xdg);
-        std::fs::create_dir_all(&temp_xdg).expect("create temp XDG_CONFIG_HOME");
+        let temp_config = temp_root.join("config");
+        let temp_data = temp_root.join("data");
+        let temp_cache = temp_root.join("cache");
+        let temp_run = temp_root.join("run");
+        let _ = std::fs::remove_dir_all(&temp_root);
+        std::fs::create_dir_all(&temp_config).expect("create temp XDG_CONFIG_HOME");
+        std::fs::create_dir_all(&temp_data).expect("create temp XDG_DATA_HOME");
+        std::fs::create_dir_all(&temp_cache).expect("create temp XDG_CACHE_HOME");
+        std::fs::create_dir_all(&temp_run).expect("create temp XDG_RUNTIME_DIR");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::set_permissions(&temp_run, std::fs::Permissions::from_mode(0o700));
+        }
 
         let current_test_bin =
             std::env::current_exe().expect("resolve current test executable path");
@@ -2219,10 +2231,20 @@ mod ui_test_suite {
         cmd.arg("--exact")
             .arg("ui_test_suite::test_oled_widget_close_and_shutdown_persistence")
             .arg("--nocapture")
+            .env_remove("DUCKYDECK_UI_TEST_SUITE")
+            .env_remove("DUCKYDECK_DEMO_SHOWCASE")
+            .env_remove("DUCKYDECK_SHOW_OLED_WIDGET")
+            .env_remove("DUCKYDECK_START_MINIMIZED")
+            .env_remove("DUCKYDECK_EXISTING_PIDS")
+            .env_remove("DUCKYDECK_PID_FILE")
             .env("DUCKYDECK_OLED_PERSIST_SUBPROC", "1")
             .env("DUCKYDECK_OLED_PERSIST_TEST", "1")
             .env("QT_QPA_PLATFORM", "offscreen")
-            .env("XDG_CONFIG_HOME", &temp_xdg)
+            .env("HOME", &temp_root)
+            .env("XDG_CONFIG_HOME", &temp_config)
+            .env("XDG_DATA_HOME", &temp_data)
+            .env("XDG_CACHE_HOME", &temp_cache)
+            .env("XDG_RUNTIME_DIR", &temp_run)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
@@ -2265,7 +2287,7 @@ mod ui_test_suite {
                 Err(err) => {
                     let _ = child.kill();
                     let _ = child.wait();
-                    let _ = std::fs::remove_dir_all(&temp_xdg);
+                    let _ = std::fs::remove_dir_all(&temp_root);
                     panic!("Failed waiting for OLED persistence subprocess: {err}");
                 }
             }
@@ -2276,9 +2298,9 @@ mod ui_test_suite {
         let stderr_text =
             String::from_utf8_lossy(&stderr_handle.join().unwrap_or_default()).into_owned();
 
-        let json_path = temp_xdg.join("duckydeck-studio/oled_widget_geometry.json");
+        let json_path = temp_config.join("duckydeck-studio/oled_widget_geometry.json");
         let persisted_raw = std::fs::read_to_string(&json_path).unwrap_or_default();
-        let _ = std::fs::remove_dir_all(&temp_xdg);
+        let _ = std::fs::remove_dir_all(&temp_root);
 
         assert!(
             !timed_out,

@@ -1,4 +1,6 @@
-use crate::bridge::device_controller::{is_ui_test_suite_env, qobject, record_system_event};
+use crate::bridge::device_controller::{
+    is_oled_persist_test_env, is_ui_test_suite_env, qobject, record_system_event,
+};
 use crate::hardware::storage::{
     load_sd_synced_snapshot, poll_and_clear_pgv31_trigger, poll_hardware_active_profile,
     try_auto_mount_duckypad_sd_for_device, DuckypadEvdevListener,
@@ -16,7 +18,8 @@ use std::path::PathBuf;
 
 impl qobject::DeviceController {
     pub fn start_kwin_listener(mut self: Pin<&mut Self>) {
-        if is_ui_test_suite_env() || self.rust().kwin_listener_started {
+        if is_ui_test_suite_env() || is_oled_persist_test_env() || self.rust().kwin_listener_started
+        {
             return;
         }
         self.as_mut().rust_mut().get_mut().kwin_listener_started = true;

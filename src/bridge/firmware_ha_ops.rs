@@ -1,4 +1,6 @@
-use crate::bridge::device_controller::{is_ui_test_suite_env, qobject, record_system_event};
+use crate::bridge::device_controller::{
+    is_oled_persist_test_env, is_ui_test_suite_env, qobject, record_system_event,
+};
 use crate::hardware::storage::{
     check_latest_duckypad_firmware, download_official_firmware_binary,
     fetch_and_search_home_assistant_entities, fetch_official_firmwares_from_site,
@@ -30,7 +32,7 @@ impl qobject::DeviceController {
     }
 
     pub fn check_app_updates(mut self: Pin<&mut Self>, manual: bool) {
-        if is_ui_test_suite_env() || *self.app_update_check_busy() {
+        if is_ui_test_suite_env() || is_oled_persist_test_env() || *self.app_update_check_busy() {
             return;
         }
         let curr_ver = self.app_version().to_string();

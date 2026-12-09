@@ -1,5 +1,6 @@
 use crate::bridge::device_controller::{
-    is_demo_showcase_env, is_ui_test_suite_env, qobject, record_system_event, DeviceControllerRust,
+    is_demo_showcase_env, is_oled_persist_test_env, is_ui_test_suite_env, qobject,
+    record_system_event, DeviceControllerRust,
 };
 use crate::hardware::storage::{
     format_disk_label_for_device, get_selected_duckypad_serial, list_manageable_duckypad_targets,
@@ -735,7 +736,7 @@ impl qobject::DeviceController {
     }
 
     pub fn refresh_device(mut self: Pin<&mut Self>) {
-        if is_demo_showcase_env() {
+        if is_demo_showcase_env() || is_oled_persist_test_env() {
             self.as_mut().sync_active_profile_state();
             self.as_mut().sync_tray_state();
             return;

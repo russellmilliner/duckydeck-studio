@@ -1118,6 +1118,10 @@ pub fn is_ui_test_suite_env() -> bool {
     std::env::var("DUCKYDECK_UI_TEST_SUITE").as_deref() == Ok("1")
 }
 
+pub fn is_oled_persist_test_env() -> bool {
+    std::env::var("DUCKYDECK_OLED_PERSIST_TEST").as_deref() == Ok("1")
+}
+
 pub fn is_demo_showcase_env() -> bool {
     std::env::var("DUCKYDECK_DEMO_SHOWCASE").as_deref() == Ok("1") || is_ui_test_suite_env()
 }
@@ -1137,7 +1141,7 @@ pub fn run_application(start_minimized: bool) -> i32 {
             APP_VERSION, start_minimized
         ),
     );
-    if !is_ui_test_suite_env() {
+    if !is_ui_test_suite_env() && !is_oled_persist_test_env() {
         sync_local_desktop_and_icon(true);
     }
     qobject::duckydeck_run_app(start_minimized)
@@ -1288,13 +1292,17 @@ impl Default for DeviceControllerRust {
             return Self::create_showcase_instance();
         }
 
-        let connected_info = query_connected_duckypad_info().ok();
+        let connected_info = if is_oled_persist_test_env() {
+            None
+        } else {
+            query_connected_duckypad_info().ok()
+        };
         if let Some(ref info) = connected_info {
             if !info.serial.is_empty() && info.serial != "-" {
                 set_selected_duckypad_serial(Some(&info.serial));
             }
         }
-        let mounted_sd = if is_ui_test_suite_env() {
+        let mounted_sd = if is_ui_test_suite_env() || is_oled_persist_test_env() {
             None
         } else if let Some(ref info) = connected_info {
             try_auto_mount_duckypad_sd_for_device(
@@ -1466,12 +1474,15 @@ impl Default for DeviceControllerRust {
                 switcher.loaded_from_disk = true;
             }
         }
-        crate::kwin::auto_switcher::sync_secondary_connected_devices(
-            &crate::hardware::storage::list_connected_duckypads(),
-            get_selected_duckypad_serial().as_deref(),
-        );
-
-        let targets = list_manageable_duckypad_targets();
+        let targets = if is_oled_persist_test_env() {
+            Vec::new()
+        } else {
+            crate::kwin::auto_switcher::sync_secondary_connected_devices(
+                &crate::hardware::storage::list_connected_duckypads(),
+                get_selected_duckypad_serial().as_deref(),
+            );
+            list_manageable_duckypad_targets()
+        };
         let connected_count = targets.iter().filter(|t| t.usb_connected).count() as i32;
         let available_devices_json =
             serde_json::to_string(&targets).unwrap_or_else(|_| "[]".to_string());
