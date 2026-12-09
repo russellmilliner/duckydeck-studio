@@ -3052,6 +3052,19 @@ Window {
             settingsDialog.requestActivate()
         }
 
+        // Opens Settings and scrolls straight to the Remote Link section
+        // (used by the status-bar connection pill in Remote mode).
+        function openRemoteLinkSection() {
+            open()
+            Qt.callLater(function () {
+                const y = remoteLinkSection.mapToItem(settingsFlickable.contentItem).y
+                settingsFlickable.contentY = Math.max(
+                    0,
+                    Math.min(y - 12, settingsFlickable.contentHeight - settingsFlickable.height)
+                )
+            })
+        }
+
     Shortcut {
         sequence: "Escape"
         context: Qt.WindowShortcut
@@ -3507,6 +3520,16 @@ Window {
                         fontScale: settingsDialog.fontScale
                         highContrastPositiveText: settingsDialog.highContrastPositiveText
                         highContrastWarningText: settingsDialog.highContrastWarningText
+                    }
+
+                    RemoteLinkSettings {
+                        id: remoteLinkSection
+                        Layout.fillWidth: true
+                        controller: settingsDialog.controller
+                        fontScale: settingsDialog.fontScale
+                        highContrastPositiveText: settingsDialog.highContrastPositiveText
+                        highContrastWarningText: settingsDialog.highContrastWarningText
+                        Component.onCompleted: remoteLinkSection.syncRemoteLinkFieldsFromController()
                     }
 
                 // Section 2: Double & Triple Click Timings

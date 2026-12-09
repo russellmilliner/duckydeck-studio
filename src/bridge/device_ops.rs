@@ -740,6 +740,19 @@ impl qobject::DeviceController {
             self.as_mut().sync_tray_state();
             return;
         }
+        // Remote Link remote ("lite") mode: this machine may have no duckyPad at
+        // all, so hardware is neither required nor touched. Profiles come from
+        // remote_profiles.json and rules stay in kwin_rules.json (no device-rule
+        // override), so autoswitch survives restarts without a device.
+        if crate::kwin::auto_switcher::config::persisted_remote_link_mode()
+            == crate::remote_link::RemoteLinkMode::Remote
+        {
+            self.as_mut().load_remote_lite_state();
+            if !is_ui_test_suite_env() && !self.rust().kwin_listener_started {
+                self.as_mut().start_kwin_listener();
+            }
+            return;
+        }
         if Self::has_permission_denied_hidraw() {
             self.as_mut().set_connected(false);
             self.as_mut().set_udev_rule_missing(true);
@@ -912,5 +925,93 @@ impl qobject::DeviceController {
                 self.as_mut().apply_auto_switch_for_current_window();
             }
         }
+    }
+
+    /// Remote Link remote ("lite") mode: load profiles from the local
+    /// `remote_profiles.json` store instead of any device, keep rules in
+    /// `kwin_rules.json`, and reflect the hardware-free state in the UI.
+    pub(crate) fn load_remote_lite_state(mut self: Pin<&mut Self>) {
+        let profiles = crate::kwin::auto_switcher::config::load_remote_profiles_as_ducky();
+        let (enabled, fallback) = {
+            let rust = self.as_mut().rust_mut().get_mut();
+            let (enabled, fallback) = if let Ok(mut sw) = rust.switcher_state.lock() {
+                sw.align_rules_with_profiles(&profiles);
+                // Remote (lite) mode exists to broadcast auto-switches, so the
+                // switcher is always on there and the UI pins the toggle.
+                sw.enabled = true;
+                let count = profiles.len().max(1) as u8;
+                (true, sw.default_profile.unwrap_or(1).clamp(1, count))
+            } else {
+                (true, 1)
+            };
+            rust.profiles = profiles;
+            (enabled, fallback)
+        };
+        self.as_mut().set_connected(false);
+        self.as_mut().set_model_name(QString::from("Remote mode"));
+        self.as_mut().set_firmware_version(QString::from("-"));
+        self.as_mut().set_serial_number(QString::from("-"));
+        self.as_mut()
+            .set_latest_firmware_version(QString::from("-"));
+        self.as_mut().set_firmware_update_available(false);
+        self.as_mut().set_auto_switch_enabled(enabled);
+        self.as_mut().set_default_fallback_profile(fallback as i32);
+        self.as_mut().set_active_profile(fallback as i32);
+        self.as_mut()
+            .set_status_message(QString::from("Remote mode — no duckyPad needed"));
+        let _ = self.as_mut().refresh_available_devices_state();
+        self.as_mut().sync_active_profile_state();
+        self.as_mut().sync_tray_state();
+    }
+
+    /// Entering Remote (lite) mode: stash the current Local-mode profile set
+    /// (full profiles, keyed by serial) so it can be restored intact when the
+    /// user switches back. Local and Remote profiles are separate sets.
+    pub(crate) fn stash_local_profiles_for_remote(mut self: Pin<&mut Self>) {
+        let (serial, profiles) = {
+            let rust = self.as_mut().rust_mut().get_mut();
+            (rust.serial_number.to_string(), rust.profiles.clone())
+        };
+        if profiles.is_empty() {
+            return;
+        }
+        if let Err(e) =
+            crate::kwin::auto_switcher::config::save_local_profiles_cache(&serial, &profiles)
+        {
+            record_system_event(
+                "WARN",
+                "REMOTE_LINK",
+                format!("Failed caching local profiles for Remote mode: {e}"),
+            );
+        }
+    }
+
+    /// Leaving Remote (lite) mode: put the stashed Local-mode profile set back
+    /// so the user sees their hardware profiles again (refresh_device may
+    /// still supersede them with the live device/SD contents).
+    pub(crate) fn restore_local_profiles_after_remote(mut self: Pin<&mut Self>) {
+        let Some(cache) = crate::kwin::auto_switcher::config::load_local_profiles_cache() else {
+            return;
+        };
+        if cache.profiles.is_empty() {
+            return;
+        }
+        {
+            let rust = self.as_mut().rust_mut().get_mut();
+            rust.profiles = cache.profiles.clone();
+            crate::hardware::profile::sync_profiles_to_device_cache(&cache.serial, &cache.profiles);
+        }
+        let fallback = cache.profiles.first().map(|p| p.number as i32).unwrap_or(1);
+        self.as_mut().set_active_profile(fallback);
+        self.as_mut().sync_active_profile_state();
+        self.as_mut().sync_tray_state();
+        record_system_event(
+            "INFO",
+            "REMOTE_LINK",
+            format!(
+                "Restored {} local profile(s) cached before Remote mode",
+                cache.profiles.len()
+            ),
+        );
     }
 }

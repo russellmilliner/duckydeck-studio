@@ -3,10 +3,7 @@ use crate::hardware::storage::{
     load_sd_synced_snapshot, poll_and_clear_pgv31_trigger, poll_hardware_active_profile,
     try_auto_mount_duckypad_sd_for_device, DuckypadEvdevListener,
 };
-use crate::kwin::auto_switcher::{
-    is_web_browser_class, send_hid_switch_profile_checked, strip_browser_title_suffix,
-    HidSwitchOutcome,
-};
+use crate::kwin::auto_switcher::{is_web_browser_class, strip_browser_title_suffix};
 use core::pin::Pin;
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
@@ -29,6 +26,13 @@ impl qobject::DeviceController {
         let qt_thread = self.qt_thread();
         let hotplug_qt_thread = self.qt_thread();
         let web_api_qt_thread = self.qt_thread();
+
+        // Start the remote session link if enabled in persisted settings, then mirror
+        // the effective config and status into the Qt properties.
+        let _ = crate::remote_link::sync_remote_link_from_state(&state);
+        let _ = qt_thread.queue(move |mut qobject| {
+            qobject.as_mut().sync_remote_link_properties_from_state();
+        });
 
         let switcher_state = state.clone();
         crate::actions::web_api::spawn_shared_async(async move {
@@ -554,7 +558,11 @@ impl qobject::DeviceController {
             return;
         };
 
-        let not_in_synced_snapshot = if self.profile_sync_state().to_string() == "synced" {
+        // Remote (lite) mode has no duckyPad to sync against, so the SD-sync
+        // gating never applies there.
+        let not_in_synced_snapshot = if self.profile_sync_state().to_string() == "synced"
+            || crate::remote_link::mode() == crate::remote_link::RemoteLinkMode::Remote
+        {
             false
         } else {
             let serial = self.serial_number().to_string();
@@ -603,6 +611,14 @@ impl qobject::DeviceController {
         }
 
         if prev_prof != prof {
+            // Remote (lite) mode: the broadcast already went out in
+            // evaluate_switch_decision; show it in the log the same way a
+            // manual profile click does.
+            if crate::remote_link::mode() == crate::remote_link::RemoteLinkMode::Remote {
+                let msg = format!("📡 Sent profile '{}' to the local instance", prof_name);
+                self.as_mut().set_status_message(QString::from(&msg));
+                record_system_event("INFO", "REMOTE_LINK", &msg);
+            }
             record_system_event(
                 "INFO",
                 "AUTOSWITCH",
@@ -631,48 +647,30 @@ impl qobject::DeviceController {
             return;
         }
 
-        let mut matched_now: Option<u8> = None;
-        let mut hid_rejected = false;
-        let mut modifier_override_active = false;
-        {
-            let rust = self.as_mut().rust_mut().get_mut();
-            if let Ok(mut sw) = rust.switcher_state.lock() {
-                if sw.enabled && !sw.paused_for_editing {
-                    matched_now = sw.match_profile_for_window(&active_class, &active_title);
-                    if let Some(target) = matched_now {
-                        sw.last_window_matched_profile = Some(target);
-                        if sw.active_modifier_override.is_some() {
-                            modifier_override_active = true;
-                        } else {
-                            match send_hid_switch_profile_checked(target) {
-                                HidSwitchOutcome::Switched => {
-                                    sw.last_switched_profile = target;
-                                }
-                                HidSwitchOutcome::NotLoadedOnHardware => {
-                                    hid_rejected = true;
-                                }
-                                HidSwitchOutcome::DeviceUnavailable => {}
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        if !modifier_override_active {
-            if let Some(prof) = matched_now {
-                self.as_mut().handle_auto_switched_profile(
-                    prof,
-                    &active_class,
-                    &active_title,
-                    hid_rejected,
-                );
-            }
-        }
-        crate::kwin::auto_switcher::dispatch_window_switch_to_secondary_devices(
+        let switcher_state = self.rust().switcher_state.clone();
+        let decision = crate::kwin::auto_switcher::evaluate_switch_decision(
+            &switcher_state,
             &active_class,
             &active_title,
-            false,
+            true,
         );
+        // Modifier overrides leave matched_profile unset, so the dispatch below
+        // is skipped exactly as before. Remote mode sets matched_profile so the
+        // matched profile is activated in the profile list.
+        if let Some(prof) = decision.matched_profile {
+            self.as_mut().handle_auto_switched_profile(
+                prof,
+                &active_class,
+                &active_title,
+                decision.hid_rejected_not_on_device,
+            );
+        }
+        if !decision.remote_mode {
+            crate::kwin::auto_switcher::dispatch_window_switch_to_secondary_devices(
+                &active_class,
+                &active_title,
+                false,
+            );
+        }
     }
 }

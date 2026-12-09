@@ -196,6 +196,7 @@ fn main() {
                 "src/qml/UiTestHarness.qml",
                 "src/qml/SettingsPage.qml",
                 "src/qml/SdSyncDialog.qml",
+                "src/qml/RemoteLinkSettings.qml",
                 "src/qml/RestApiSettings.qml",
                 "src/qml/ProfileWizardDialog.qml",
                 "src/qml/TutorialsDialog.qml",
@@ -236,6 +237,7 @@ fn main() {
     println!("cargo:rerun-if-changed=src/qml/UiTestHarness.qml");
     println!("cargo:rerun-if-changed=src/qml/SettingsPage.qml");
     println!("cargo:rerun-if-changed=src/qml/SdSyncDialog.qml",);
+    println!("cargo:rerun-if-changed=src/qml/RemoteLinkSettings.qml");
     println!("cargo:rerun-if-changed=src/qml/RestApiSettings.qml");
     println!("cargo:rerun-if-changed=src/qml/ProfileWizardDialog.qml");
     println!("cargo:rerun-if-changed=src/qml/TutorialsDialog.qml");
@@ -268,6 +270,9 @@ fn main() {
             ] {
                 println!("cargo:rustc-link-arg=-l{lib}");
             }
+            // MSVC link.exe ignores the GNU-style -Wl,--stack option (LNK4044), so the
+            // 16 MiB stack silently never applied on MSVC builds. Use the native option.
+            println!("cargo:rustc-link-arg=/STACK:16777216");
         }
     } else {
         println!("cargo:rustc-link-lib=KF6ColorScheme");
