@@ -2,6 +2,21 @@
 
 All notable changes and bumped dependencies for `russellmilliner/duckydeck-studio` are documented in this file.
 
+## [v0.1.27](https://github.com/russellmilliner/duckydeck-studio/releases/tag/v0.1.27) — 2026-12-09
+
+### Highlights
+- Update dependencies: serde 1.0.230, rand 0.10.5, serde_core 1.0.230, serde_derive 1.0.230, unicode-segmentation 1.14.0
+
+### 📦 Bumped Dependencies (5 packages)
+
+| Package | Previous | Updated | Scope |
+| :--- | :--- | :--- | :--- |
+| `serde` | `1.0.229` | **`1.0.230`** | Direct (`Cargo.toml`) |
+| `rand` | `0.10.4` | **`0.10.5`** | Lockfile (`Cargo.lock`) |
+| `serde_core` | `1.0.229` | **`1.0.230`** | Lockfile (`Cargo.lock`) |
+| `serde_derive` | `1.0.229` | **`1.0.230`** | Lockfile (`Cargo.lock`) |
+| `unicode-segmentation` | `1.13.3` | **`1.14.0`** | Lockfile (`Cargo.lock`) |
+
 ## [v0.1.26](https://github.com/russellmilliner/duckydeck-studio/releases/tag/v0.1.26) — 2026-12-08
 
 ### Highlights
