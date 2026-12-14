@@ -2,31 +2,13 @@
 
 All notable changes and bumped dependencies for `russellmilliner/duckydeck-studio` are documented in this file.
 
-## [v0.1.27-deps](https://github.com/russellmilliner/duckydeck-studio/releases/tag/v0.1.27-deps) — 2026-12-13
+## [v0.1.27-deps](https://github.com/russellmilliner/duckydeck-studio/releases/tag/v0.1.27-deps) — 2026-12-14
 
-### 📦 Bumped Dependencies (19 packages)
+### 📦 Bumped Dependencies (1 package)
 
 | Package | Previous | Updated | Scope |
 | :--- | :--- | :--- | :--- |
-| `chrono` | `0.4.45` | **`0.4.46`** | Direct (`Cargo.toml`) |
-| `cxx` | `1.0.205` | **`1.0.206`** | Direct (`Cargo.toml`) |
-| `tokio` | `1.54.1` | **`1.54.2`** | Direct (`Cargo.toml`) |
-| `cc` | `1.13.0` | **`1.14.0`** | Lockfile (`Cargo.lock`) |
-| `cpufeatures` | `0.3.1` | **`0.3.2`** | Lockfile (`Cargo.lock`) |
-| `cxx-build` | `1.0.205` | **`1.0.206`** | Lockfile (`Cargo.lock`) |
-| `cxx-gen` | `0.7.205` | **`0.7.206`** | Lockfile (`Cargo.lock`) |
-| `cxxbridge-cmd` | `1.0.205` | **`1.0.206`** | Lockfile (`Cargo.lock`) |
-| `cxxbridge-flags` | `1.0.205` | **`1.0.206`** | Lockfile (`Cargo.lock`) |
-| `cxxbridge-macro` | `1.0.205` | **`1.0.206`** | Lockfile (`Cargo.lock`) |
-| `find-msvc-tools` | `0.1.17` | **`0.1.18`** | Lockfile (`Cargo.lock`) |
-| `hyper-util` | `0.1.21` | **`0.1.22`** | Lockfile (`Cargo.lock`) |
-| `indexmap` | `2.14.2` | **`2.15.0`** | Lockfile (`Cargo.lock`) |
-| `mio` | `1.2.5` | **`1.2.6`** | Lockfile (`Cargo.lock`) |
-| `rustls` | `0.23.48` | **`0.23.49`** | Lockfile (`Cargo.lock`) |
-| `socket2` | `0.6.5` | **`0.6.7`** | Lockfile (`Cargo.lock`) |
-| `tracing-attributes` | `0.1.31` | **`0.1.32`** | Lockfile (`Cargo.lock`) |
-| `tracing-core` | `0.1.36` | **`0.1.37`** | Lockfile (`Cargo.lock`) |
-| `unicode-width` | `0.2.3` | **`0.1.14`** | Lockfile (`Cargo.lock`) |
+| `autocfg` | `1.5.1` | **`1.5.2`** | Lockfile (`Cargo.lock`) |
 
 ## [v0.1.27](https://github.com/russellmilliner/duckydeck-studio/releases/tag/v0.1.27) — 2026-12-09
 
