@@ -1,6 +1,6 @@
 [package]
 name = "duckydeck-vm"
-version = "0.1.26"
+version = "0.1.27"
 edition = "2021"
 license = "GPL-3.0-or-later"
 description = "Clean-room DuckyScript 3 to DSVM v2 bytecode compiler and slot action parser"

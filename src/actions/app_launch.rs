@@ -2916,7 +2916,6 @@ mod hidraw_modifier_tests {
 
     #[test]
     fn test_untrusted_app_launch_is_blocked_until_approved() {
-        std::env::set_var("DUCKYDECK_UI_TEST_SUITE", "1");
         let unique_nonce = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_nanos())

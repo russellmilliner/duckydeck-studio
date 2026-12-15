@@ -34,6 +34,11 @@
   <url type="bugtracker">https://github.com/russellmilliner/duckydeck-studio/issues</url>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="0.1.27" date="2026-12-09">
+      <description>
+        <p>Update dependencies: serde 1.0.230, rand 0.10.5, serde_core 1.0.230, serde_derive 1.0.230, unicode-segmentation 1.14.0</p>
+      </description>
+    </release>
     <release version="0.1.26" date="2026-12-08">
       <description>
         <p>OLED desktop widget persistence: persist visible=false on titlebar close, Alt+F4, taskbar close, Escape, and popup close; guard late KWin/Qt geometry races; preserve open/closed state across Plasma 6 Wayland/logind shutdown and reboot; persist show_window_title and 0..80 transparency atomically via QSaveFile; add headless regression test.
