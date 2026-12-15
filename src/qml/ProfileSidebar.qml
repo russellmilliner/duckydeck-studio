@@ -697,18 +697,28 @@ Rectangle {
                 }
 
                 QQC2.Switch {
+                    readonly property bool remoteMode: deviceController
+                        && deviceController.remoteLinkMode === "remote"
                     font.pointSize: 10 * root.fontScale
-                    checked: deviceController.autoSwitchEnabled
+                    // Remote (lite) mode exists to broadcast auto-switches, so
+                    // the switch is pinned on and not user-toggleable.
+                    checked: remoteMode ? true : deviceController.autoSwitchEnabled
+                    enabled: !remoteMode
+                    opacity: remoteMode ? 0.7 : 1.0
                     implicitHeight: 22
                     onToggled: {
-                        deviceController.setAutoSwitchConfig(
-                            checked,
-                            deviceController.defaultFallbackProfile
-                        )
+                        if (!remoteMode) {
+                            deviceController.setAutoSwitchConfig(
+                                checked,
+                                deviceController.defaultFallbackProfile
+                            )
+                        }
                     }
                     QQC2.ToolTip.delay: 500
                     QQC2.ToolTip.visible: hovered
-                    QQC2.ToolTip.text: qsTr("Toggle automatic profile switching")
+                    QQC2.ToolTip.text: remoteMode
+                        ? qsTr("Automatic profile switching (always on in Remote mode)")
+                        : qsTr("Toggle automatic profile switching")
                 }
             }
 
