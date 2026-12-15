@@ -2,13 +2,13 @@
 
 All notable changes and bumped dependencies for `russellmilliner/duckydeck-studio` are documented in this file.
 
-## [v0.1.27-deps](https://github.com/russellmilliner/duckydeck-studio/releases/tag/v0.1.27-deps) — 2026-12-14
+## [v0.1.27-deps](https://github.com/russellmilliner/duckydeck-studio/releases/tag/v0.1.27-deps) — 2026-12-15
 
 ### 📦 Bumped Dependencies (1 package)
 
 | Package | Previous | Updated | Scope |
 | :--- | :--- | :--- | :--- |
-| `autocfg` | `1.5.1` | **`1.5.2`** | Lockfile (`Cargo.lock`) |
+| `tracing` | `0.1.44` | **`0.1.45`** | Lockfile (`Cargo.lock`) |
 
 ## [v0.1.27](https://github.com/russellmilliner/duckydeck-studio/releases/tag/v0.1.27) — 2026-12-09
 
