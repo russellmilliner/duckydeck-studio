@@ -2,19 +2,13 @@
 
 All notable changes and bumped dependencies for `russellmilliner/duckydeck-studio` are documented in this file.
 
-## [v0.1.27-deps](https://github.com/russellmilliner/duckydeck-studio/releases/tag/v0.1.27-deps) — 2026-12-19
+## [v0.1.27-deps](https://github.com/russellmilliner/duckydeck-studio/releases/tag/v0.1.27-deps) — 2026-12-20
 
-### 📦 Bumped Dependencies (7 packages)
+### 📦 Bumped Dependencies (1 package)
 
 | Package | Previous | Updated | Scope |
 | :--- | :--- | :--- | :--- |
-| `cc` | `1.14.0` | **`1.15.0`** | Lockfile (`Cargo.lock`) |
-| `hyper-rustls` | `0.27.10` | **`0.27.11`** | Lockfile (`Cargo.lock`) |
-| `indoc` | `2.0.8` | **`2.0.9`** | Lockfile (`Cargo.lock`) |
-| `jobserver` | `0.1.35` | **`0.1.36`** | Lockfile (`Cargo.lock`) |
-| `rustc-hash` | `2.1.4` | **`2.1.5`** | Lockfile (`Cargo.lock`) |
-| `smallvec` | `1.16.6` | **`1.16.7`** | Lockfile (`Cargo.lock`) |
-| `toml_edit` | `0.25.21+spec-1.1.0` | **`0.25.22+spec-1.1.0`** | Lockfile (`Cargo.lock`) |
+| `libc` | `0.2.191` | **`0.2.192`** | Lockfile (`Cargo.lock`) |
 
 ## [v0.1.27](https://github.com/russellmilliner/duckydeck-studio/releases/tag/v0.1.27) — 2026-12-09
 
