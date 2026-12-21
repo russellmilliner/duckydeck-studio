@@ -7,7 +7,7 @@ cd "$REPO_ROOT"
 STAGED="$(git diff --cached --name-only --diff-filter=ACM)"
 [[ -z "$STAGED" ]] && exit 0
 
-if echo "$STAGED" | grep -qE '(^Cargo\.(toml|lock)$|\.rs$)'; then
+if grep -qE '(^Cargo\.(toml|lock)$|\.rs$)' <<< "$STAGED"; then
     echo "[pre-commit] Checking Rust formatting and workspace clippy..."
     cargo fmt --all -- --check
     cargo clippy --workspace --all-targets -- -D warnings
@@ -18,7 +18,7 @@ if [[ -n "$STAGED_QML" ]]; then
     QMLLINT_BIN=""
     for cand in /usr/lib/qt6/bin/qmllint "$(command -v qmllint6 2>/dev/null || true)" "$(command -v qmllint 2>/dev/null || true)"; do
         [[ -z "$cand" || ! -x "$cand" ]] && continue
-        if "$cand" --version 2>/dev/null | grep -qE '^qmllint 6\.'; then
+        if grep -qE '^qmllint 6\.' < <("$cand" --version 2>/dev/null); then
             QMLLINT_BIN="$cand"
             break
         fi
@@ -50,7 +50,7 @@ if [[ -n "$STAGED_SH" ]]; then
     done <<< "$STAGED_SH"
 fi
 
-if echo "$STAGED" | grep -qx 'data/esp32_ha_web_ui.html' && command -v node >/dev/null 2>&1; then
+if grep -qx 'data/esp32_ha_web_ui.html' <<< "$STAGED" && command -v node >/dev/null 2>&1; then
     echo "[pre-commit] Checking embedded JS in data/esp32_ha_web_ui.html..."
     python3 - <<'PY'
 import pathlib, re, subprocess, tempfile

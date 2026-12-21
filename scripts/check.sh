@@ -16,7 +16,7 @@ echo "==> 4. Linting QML files with Qt 6 qmllint..."
 QMLLINT_BIN=""
 for cand in /usr/lib/qt6/bin/qmllint "$(command -v qmllint6 2>/dev/null || true)" "$(command -v qmllint 2>/dev/null || true)"; do
     [[ -z "$cand" || ! -x "$cand" ]] && continue
-    if "$cand" --version 2>/dev/null | grep -qE '^qmllint 6\.'; then
+    if grep -qE '^qmllint 6\.' < <("$cand" --version 2>/dev/null); then
         QMLLINT_BIN="$cand"
         break
     fi
