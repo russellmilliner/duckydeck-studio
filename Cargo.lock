@@ -387,14 +387,14 @@ dependencies = [
 
 [[package]]
 name = "duckydeck-paths"
-version = "0.1.27"
+version = "0.1.28"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "duckydeck-studio"
-version = "0.1.27"
+version = "0.1.28"
 dependencies = [
  "chrono",
  "cxx",
@@ -414,7 +414,7 @@ dependencies = [
 
 [[package]]
 name = "duckydeck-vm"
-version = "0.1.27"
+version = "0.1.28"
 dependencies = [
  "serde",
  "serde_json",

@@ -34,6 +34,11 @@
   <url type="bugtracker">https://github.com/russellmilliner/duckydeck-studio/issues</url>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="0.1.28" date="2026-12-21">
+      <description>
+        <p>Update 30 Rust dependencies (tokio 1.55.0, chrono 0.4.46, cxx 1.0.206, libc 0.2.192, cc 1.15.0, hyper-rustls 0.27.11, tracing 0.1.45, ordered-stream 0.2.1), isolate OLED persistence test from leaked DUCKYDECK_UI_TEST_SUITE env, and satisfy shellcheck 0.12.0 checks.</p>
+      </description>
+    </release>
     <release version="0.1.27" date="2026-12-09">
       <description>
         <p>Update dependencies: serde 1.0.230, rand 0.10.5, serde_core 1.0.230, serde_derive 1.0.230, unicode-segmentation 1.14.0</p>
