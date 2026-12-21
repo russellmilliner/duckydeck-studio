@@ -2,13 +2,15 @@
 
 All notable changes and bumped dependencies for `russellmilliner/duckydeck-studio` are documented in this file.
 
-## [v0.1.27-deps](https://github.com/russellmilliner/duckydeck-studio/releases/tag/v0.1.27-deps) — 2026-12-20
+## [v0.1.27-deps](https://github.com/russellmilliner/duckydeck-studio/releases/tag/v0.1.27-deps) — 2026-12-21
 
-### 📦 Bumped Dependencies (1 package)
+### 📦 Bumped Dependencies (3 packages)
 
 | Package | Previous | Updated | Scope |
 | :--- | :--- | :--- | :--- |
-| `libc` | `0.2.191` | **`0.2.192`** | Lockfile (`Cargo.lock`) |
+| `tokio` | `1.54.2` | **`1.55.0`** | Direct (`Cargo.toml`) |
+| `ordered-stream` | `0.2.0` | **`0.2.1`** | Lockfile (`Cargo.lock`) |
+| `windows-link` | `0.2.1` | **`0.101.0`** | Lockfile (`Cargo.lock`) |
 
 ## [v0.1.27](https://github.com/russellmilliner/duckydeck-studio/releases/tag/v0.1.27) — 2026-12-09
 
