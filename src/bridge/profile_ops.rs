@@ -14,6 +14,19 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
 
+/// Mode-aware persistence for profile edits whose local (SD) save is
+/// conditional. In Remote (lite) mode there is no SD card, so the remote store
+/// is written unconditionally — gating on `saved_to_sd` there would silently
+/// drop every profile change. In Local/Off mode this is the classic behavior:
+/// only mark the SD snapshot when the SD write actually succeeded.
+pub(crate) fn mark_profiles_saved_for_mode(sn: &str, profiles: &[DuckyProfile], saved_to_sd: bool) {
+    if crate::remote_link::mode() == crate::remote_link::RemoteLinkMode::Remote {
+        let _ = crate::kwin::auto_switcher::config::save_remote_profiles_from_ducky(profiles);
+    } else if saved_to_sd {
+        mark_profiles_sd_synced(sn, profiles);
+    }
+}
+
 impl qobject::DeviceController {
     pub fn select_profile(mut self: Pin<&mut Self>, profile_number: i32) -> bool {
         let prev_prof = (*self.active_profile()).clamp(1, 64) as u8;
@@ -36,6 +49,19 @@ impl qobject::DeviceController {
                 .set_active_window_class(QString::from(&bound_cls));
         }
         self.as_mut().sync_active_profile_selection_only();
+
+        // Remote (lite) mode: selecting a profile is how the user tests the
+        // link — broadcast it to the local instance instead of switching any
+        // hardware (there is none here).
+        if crate::remote_link::mode() == crate::remote_link::RemoteLinkMode::Remote {
+            let prof_name = self.active_profile_name().to_string();
+            crate::remote_link::remote_set_profile(&prof_name, true);
+            let msg = format!("📡 Sent profile '{prof_name}' to the local instance");
+            self.as_mut().set_status_message(QString::from(&msg));
+            record_system_event("INFO", "REMOTE_LINK", &msg);
+            self.as_mut().sync_event_log_properties();
+            return true;
+        }
 
         crate::kwin::auto_switcher::LAST_SW_PROFILE_TARGET
             .store(clamped as u8, std::sync::atomic::Ordering::SeqCst);
@@ -234,9 +260,7 @@ impl qobject::DeviceController {
             }
             let sn = rust.serial_number.to_string();
             sync_profiles_to_device_cache(&sn, &rust.profiles);
-            if saved {
-                mark_profiles_sd_synced(&sn, &rust.profiles);
-            }
+            mark_profiles_saved_for_mode(&sn, &rust.profiles, saved);
             (next_num as i32, saved)
         };
 
@@ -333,9 +357,7 @@ impl qobject::DeviceController {
 
             let sn = rust.serial_number.to_string();
             sync_profiles_to_device_cache(&sn, &rust.profiles);
-            if saved_to_sd {
-                mark_profiles_sd_synced(&sn, &rust.profiles);
-            }
+            mark_profiles_saved_for_mode(&sn, &rust.profiles, saved_to_sd);
             Some((old_name, saved_to_sd))
         };
 
@@ -496,9 +518,7 @@ impl qobject::DeviceController {
 
                 let sn = rust.serial_number.to_string();
                 sync_profiles_to_device_cache(&sn, &rust.profiles);
-                if saved_to_sd {
-                    mark_profiles_sd_synced(&sn, &rust.profiles);
-                }
+                mark_profiles_saved_for_mode(&sn, &rust.profiles, saved_to_sd);
                 Some((deleted_name, saved_to_sd))
             } else {
                 return false;
@@ -620,9 +640,7 @@ impl qobject::DeviceController {
 
             let sn = rust.serial_number.to_string();
             sync_profiles_to_device_cache(&sn, &rust.profiles);
-            if saved {
-                mark_profiles_sd_synced(&sn, &rust.profiles);
-            }
+            mark_profiles_saved_for_mode(&sn, &rust.profiles, saved);
             (moved_name, moved_new_num, saved)
         };
 
@@ -672,9 +690,7 @@ impl qobject::DeviceController {
             };
             let sn = rust.serial_number.to_string();
             sync_profiles_to_device_cache(&sn, &rust.profiles);
-            if res {
-                mark_profiles_sd_synced(&sn, &rust.profiles);
-            }
+            mark_profiles_saved_for_mode(&sn, &rust.profiles, res);
             res
         };
 
@@ -746,9 +762,7 @@ impl qobject::DeviceController {
             };
             let sn = rust.serial_number.to_string();
             sync_profiles_to_device_cache(&sn, &rust.profiles);
-            if res {
-                mark_profiles_sd_synced(&sn, &rust.profiles);
-            }
+            mark_profiles_saved_for_mode(&sn, &rust.profiles, res);
             (res, bg)
         };
 
@@ -818,9 +832,7 @@ impl qobject::DeviceController {
                 };
                 let sn = rust.serial_number.to_string();
                 sync_profiles_to_device_cache(&sn, &rust.profiles);
-                if saved {
-                    mark_profiles_sd_synced(&sn, &rust.profiles);
-                }
+                mark_profiles_saved_for_mode(&sn, &rust.profiles, saved);
                 (true, p_name, saved)
             } else {
                 (false, String::new(), false)
@@ -1034,9 +1046,7 @@ impl qobject::DeviceController {
             };
             let sn = rust.serial_number.to_string();
             sync_profiles_to_device_cache(&sn, &rust.profiles);
-            if matches!(res, Ok(Some(_))) {
-                mark_profiles_sd_synced(&sn, &rust.profiles);
-            }
+            mark_profiles_saved_for_mode(&sn, &rust.profiles, matches!(res, Ok(Some(_))));
             res
         };
 
@@ -1165,9 +1175,7 @@ impl qobject::DeviceController {
             };
             let sn = rust.serial_number.to_string();
             sync_profiles_to_device_cache(&sn, &rust.profiles);
-            if saved_sd {
-                mark_profiles_sd_synced(&sn, &rust.profiles);
-            }
+            mark_profiles_saved_for_mode(&sn, &rust.profiles, saved_sd);
             Ok((label_desc, saved_sd))
         };
 
@@ -1210,9 +1218,7 @@ impl qobject::DeviceController {
             };
             let sn = rust.serial_number.to_string();
             sync_profiles_to_device_cache(&sn, &rust.profiles);
-            if sd_ok {
-                mark_profiles_sd_synced(&sn, &rust.profiles);
-            }
+            mark_profiles_saved_for_mode(&sn, &rust.profiles, sd_ok);
             sd_ok
         };
 
@@ -1298,9 +1304,7 @@ impl qobject::DeviceController {
             };
             let sn = rust.serial_number.to_string();
             sync_profiles_to_device_cache(&sn, &rust.profiles);
-            if sd_ok {
-                mark_profiles_sd_synced(&sn, &rust.profiles);
-            }
+            mark_profiles_saved_for_mode(&sn, &rust.profiles, sd_ok);
             sd_ok
         };
 
@@ -1810,9 +1814,7 @@ impl qobject::DeviceController {
             }
             let sn = rust.serial_number.to_string();
             sync_profiles_to_device_cache(&sn, &rust.profiles);
-            if saved {
-                mark_profiles_sd_synced(&sn, &rust.profiles);
-            }
+            mark_profiles_saved_for_mode(&sn, &rust.profiles, saved);
             Some((next_num as i32, saved))
         };
 

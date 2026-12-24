@@ -96,9 +96,11 @@ Rectangle {
                                 : deviceController.modelName
                             const base = deviceController.connected
                                 ? qsTr("USB HID Connected — %1%2").arg(modelDisplay).arg(multiSuffix)
-                                : (deviceController.sdMountPath.length > 0
-                                    ? qsTr("SD Card Mode — %1").arg(modelDisplay)
-                                    : qsTr("Disconnected (%1)").arg(modelDisplay))
+                                : (deviceController.remoteLinkMode === "remote"
+                                    ? qsTr("Remote Mode — no duckyPad needed")
+                                    : (deviceController.sdMountPath.length > 0
+                                        ? qsTr("SD Card Mode — %1").arg(modelDisplay)
+                                        : qsTr("Disconnected (%1)").arg(modelDisplay)))
                             return base + " ▾"
                         }
                         font.bold: true
@@ -113,18 +115,28 @@ Rectangle {
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
-                        deviceSelectorMenu.popup(connStatusPill, 0, -deviceSelectorMenu.implicitHeight)
+                        if (deviceController.remoteLinkMode === "remote") {
+                            // Remote mode: the pill is the quickest way back to
+                            // the Remote Link settings that configure this mode.
+                            root.openRemoteLinkSettings()
+                        } else {
+                            deviceSelectorMenu.popup(connStatusPill, 0, -deviceSelectorMenu.implicitHeight)
+                        }
                     }
                 }
 
                 QQC2.ToolTip.delay: 500
                 QQC2.ToolTip.visible: connStatusMouse.containsMouse
-                QQC2.ToolTip.text: qsTr("Click to choose which attached duckyPad or mounted SD card to manage, or switch between duckyPad Pro (20-key) and duckyPad 2020 (15-key)")
+                QQC2.ToolTip.text: deviceController.remoteLinkMode === "remote"
+                    ? qsTr("Remote mode — no duckyPad needed. Click to open the Remote Link settings.")
+                    : qsTr("Click to choose which attached duckyPad or mounted SD card to manage, or switch between duckyPad Pro (20-key) and duckyPad 2020 (15-key)")
             }
 
             // Profile Sync / Mismatch Status Indicator Badge
+            // (meaningless in Remote mode — there is no duckyPad to sync to)
             Rectangle {
                 id: syncStatusBadge
+                visible: deviceController.remoteLinkMode !== "remote"
                 radius: 4
                 color: deviceController.sdSyncBusy
                     ? Qt.alpha(Kirigami.Theme.highlightColor, 0.2)

@@ -1751,6 +1751,19 @@ mod tests {
         };
 
         // 1. Default profile generation per device model
+        const TEST_SERIALS: [&str; 3] = [
+            "UNITTEST_PRO_9901",
+            "UNITTEST_2020_9902",
+            "UNITTEST_NEW_SECOND_DUCKY_9903",
+        ];
+        // This test persists per-serial cache state on disk and historically only
+        // cleaned it up on success, so wipe leftovers first to keep reruns
+        // deterministic (a failed run would otherwise poison the next one).
+        for serial in TEST_SERIALS {
+            let _ = fs::remove_dir_all(crate::hardware::profile::profile_cache_dir_for_serial(
+                serial,
+            ));
+        }
         let pro_defaults =
             create_default_profiles_for_device(PID_DUCKYPAD_PRO, "UNITTEST_PRO_9901");
         assert_eq!(pro_defaults.len(), 1);
@@ -1761,8 +1774,24 @@ mod tests {
         assert_eq!(og_defaults.len(), 1);
         assert_eq!(og_defaults[0].number, 1);
 
-        // 2. Newly connected second device with no SD snapshot yet reports "synced" (no false unsynced alert)
+        // 2. A second duckyPad whose baseline matches the loaded profiles reports
+        //    "synced" (no false unsynced alert); editing a profile then reports
+        //    "unsynced" for that device. The per-device baseline is seeded directly
+        //    instead of relying on the check's own bootstrap: with no baseline
+        //    anywhere, check_profile_sync_status adopts the current profiles as the
+        //    baseline and reports "synced", and its cache writes touch the shared
+        //    global profile cache, coupling this test to other tests and to real
+        //    device state on the machine.
         let test_serial = "UNITTEST_NEW_SECOND_DUCKY_9903";
+        let dev_dir = crate::hardware::profile::profile_cache_dir_for_serial(test_serial);
+        fs::create_dir_all(&dev_dir).expect("create per-device cache dir");
+        let baseline_fp = crate::hardware::profile::compute_profiles_fingerprint(&og_defaults);
+        fs::write(dev_dir.join(".sd_synced_hash"), &baseline_fp).expect("seed baseline hash");
+        fs::write(
+            dev_dir.join(".sd_synced_snapshot.json"),
+            serde_json::to_string(&og_defaults).expect("serialize baseline snapshot"),
+        )
+        .expect("seed baseline snapshot");
         let (state, _detail) = check_profile_sync_status(test_serial, &og_defaults, None, true, 1);
         assert_eq!(
             state, "synced",
@@ -1778,9 +1807,11 @@ mod tests {
             edited_state, "unsynced",
             "Editing a profile on the second duckyPad must report unsynced for that device"
         );
-        let _ = fs::remove_dir_all(crate::hardware::profile::profile_cache_dir_for_serial(
-            test_serial,
-        ));
+        for serial in TEST_SERIALS {
+            let _ = fs::remove_dir_all(crate::hardware::profile::profile_cache_dir_for_serial(
+                serial,
+            ));
+        }
 
         // 3. Independent Auto-Switch rules per duckyPad evaluated simultaneously
         let dev1_rules = vec![

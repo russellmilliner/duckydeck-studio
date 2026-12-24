@@ -1005,6 +1005,7 @@ Kirigami.ApplicationWindow {
     function refreshEventLogModel() { eventLogDialog.refreshEventLogModel() }
     function refreshUnsyncedSummaryModel() { sdSyncDialog.refreshUnsyncedSummaryModel() }
     function openUnsyncedChangesDialog() { sdSyncDialog.openUnsyncedChangesDialog() }
+    function openRemoteLinkSettings() { settingsDialog.openRemoteLinkSection() }
     function loadWebApiBuilderFromScript(s) { webApiKeyConfigWindow.loadWebApiBuilderFromScript(s) }
     function loadAppLaunchBuilderFromScript(s) { appLaunchConfigWindow.loadAppLaunchBuilderFromScript(s) }
     function syncLightingAnimationsForActiveProfile() { duckyColorPickerWindow.syncLightingAnimationsForActiveProfile() }
@@ -2029,11 +2030,13 @@ Kirigami.ApplicationWindow {
 
         QQC2.MenuItem {
             icon.name: "view-list-details"
+            visible: deviceController.remoteLinkMode !== "remote"
             text: qsTr("📋 Review Unsynced Changes Summary...")
             onTriggered: root.openUnsyncedChangesDialog()
         }
 
         QQC2.MenuItem {
+            visible: deviceController.remoteLinkMode !== "remote"
             icon.name: "document-save"
             text: qsTr("⬆ Sync (Write) Changes to duckyPad SD")
             enabled: !deviceController.sdSyncBusy
@@ -2043,6 +2046,7 @@ Kirigami.ApplicationWindow {
         }
 
         QQC2.MenuItem {
+            visible: deviceController.remoteLinkMode !== "remote"
             icon.name: "view-refresh"
             text: qsTr("⬇ Reload (Read) Profiles from duckyPad SD")
             enabled: !deviceController.sdSyncBusy && (deviceController.connected || deviceController.sdMountPath.length > 0)
@@ -2418,11 +2422,13 @@ Kirigami.ApplicationWindow {
 
         QQC2.MenuItem {
             icon.name: "view-list-details"
+            visible: deviceController.remoteLinkMode !== "remote"
             text: qsTr("📋 Review Unsynced Changes Summary...")
             onTriggered: root.openUnsyncedChangesDialog()
         }
 
         QQC2.MenuItem {
+            visible: deviceController.remoteLinkMode !== "remote"
             icon.name: "document-save"
             text: deviceController.profileSyncState === "unsynced"
                 ? qsTr("⬆ Sync Changes to duckyPad SD (Unsynced)")
@@ -2445,6 +2451,7 @@ Kirigami.ApplicationWindow {
         }
 
         QQC2.MenuItem {
+            visible: deviceController.remoteLinkMode !== "remote"
             icon.name: "media-mount"
             text: qsTr("Mount and Scan SD Card")
             enabled: !deviceController.sdSyncBusy && deviceController.sdMountPath.length === 0 && (deviceController.sdCardDetected || deviceController.connected)
@@ -2995,8 +3002,12 @@ Kirigami.ApplicationWindow {
                 }
 
                 // Column 2: Interactive Hardware Canvas
+                // (hidden in Remote mode: no duckyPad to configure — the
+                // profile list stays available for testing the link)
                 HardwareCanvas {
                     id: hardwareCanvas
+                    visible: deviceController.remoteLinkMode !== "remote"
+                    enabled: deviceController.remoteLinkMode !== "remote"
                     QQC2.SplitView.preferredWidth: Math.min(requiredWidthForFullHeight, root.maxCenterColumnWidth)
                     QQC2.SplitView.minimumWidth: Math.min(440, root.maxCenterColumnWidth)
                     QQC2.SplitView.maximumWidth: root.maxCenterColumnWidth
@@ -3055,8 +3066,14 @@ Kirigami.ApplicationWindow {
                 }
 
                 // Column 3: Right Inspector Card matching system View colorSet
+                // (hidden in Remote mode: it edits duckyPad key/slot content)
                 SlotInspectorPane {
                     id: inspectorCard
+                    // Must include the pane's own selection condition (it binds
+                    // `visible: root.hasSelectedSlot` internally): an outer
+                    // binding replaces, not combines, the inner one.
+                    visible: deviceController.remoteLinkMode !== "remote"
+                        && root.hasSelectedSlot
                     root: root
                     controller: deviceController
                     hardwareCanvas: root.mainHardwareCanvas
