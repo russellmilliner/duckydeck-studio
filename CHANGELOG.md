@@ -2,6 +2,32 @@
 
 All notable changes and bumped dependencies for `russellmilliner/duckydeck-studio` are documented in this file.
 
+## [v0.1.29](https://github.com/russellmilliner/duckydeck-studio/releases/tag/v0.1.29) — 2026-12-25
+
+### Highlights
+- Update dependencies: cc 1.16.0, js-sys 0.3.108, wasm-bindgen 0.2.131, wasm-bindgen-futures 0.4.81, wasm-bindgen-macro 0.2.131, wasm-bindgen-macro-support 0.2.131 (+2 more)
+
+### Commits
+- chore(deps): update dependencies (thiserror 2.0.24, thiserror-impl 2.0.24, uuid 1.30.0) (f0d311d)
+- chore(deps): update dependencies (rustix 1.1.7) (485d2f7)
+
+### 📦 Bumped Dependencies (12 packages)
+
+| Package | Previous | Updated | Scope |
+| :--- | :--- | :--- | :--- |
+| `cc` | `1.15.0` | **`1.16.0`** | Lockfile (`Cargo.lock`) |
+| `js-sys` | `0.3.107` | **`0.3.108`** | Lockfile (`Cargo.lock`) |
+| `rustix` | `1.1.6` | **`1.1.7`** | Lockfile (`Cargo.lock`) |
+| `thiserror` | `2.0.21` | **`2.0.24`** | Lockfile (`Cargo.lock`) |
+| `thiserror-impl` | `2.0.21` | **`2.0.24`** | Lockfile (`Cargo.lock`) |
+| `uuid` | `1.29.3` | **`1.30.0`** | Lockfile (`Cargo.lock`) |
+| `wasm-bindgen` | `0.2.130` | **`0.2.131`** | Lockfile (`Cargo.lock`) |
+| `wasm-bindgen-futures` | `0.4.80` | **`0.4.81`** | Lockfile (`Cargo.lock`) |
+| `wasm-bindgen-macro` | `0.2.130` | **`0.2.131`** | Lockfile (`Cargo.lock`) |
+| `wasm-bindgen-macro-support` | `0.2.130` | **`0.2.131`** | Lockfile (`Cargo.lock`) |
+| `wasm-bindgen-shared` | `0.2.130` | **`0.2.131`** | Lockfile (`Cargo.lock`) |
+| `web-sys` | `0.3.107` | **`0.3.108`** | Lockfile (`Cargo.lock`) |
+
 ## [v0.1.28-deps](https://github.com/russellmilliner/duckydeck-studio/releases/tag/v0.1.28-deps) — 2026-12-23
 
 ### 📦 Bumped Dependencies (3 packages)
