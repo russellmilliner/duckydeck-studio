@@ -2,6 +2,14 @@
 
 All notable changes and bumped dependencies for `russellmilliner/duckydeck-studio` are documented in this file.
 
+## [v0.1.29-deps](https://github.com/russellmilliner/duckydeck-studio/releases/tag/v0.1.29-deps) — 2026-12-26
+
+### 📦 Bumped Dependencies (1 package)
+
+| Package | Previous | Updated | Scope |
+| :--- | :--- | :--- | :--- |
+| `proc-macro2` | `1.0.107` | **`1.0.109`** | Lockfile (`Cargo.lock`) |
+
 ## [v0.1.29](https://github.com/russellmilliner/duckydeck-studio/releases/tag/v0.1.29) — 2026-12-25
 
 ### Highlights
