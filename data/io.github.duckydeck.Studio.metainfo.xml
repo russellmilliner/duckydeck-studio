@@ -34,6 +34,11 @@
   <url type="bugtracker">https://github.com/russellmilliner/duckydeck-studio/issues</url>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="0.1.30" date="2026-12-28">
+      <description>
+        <p>Update Rust dependencies: tokio 1.55.1, async-trait 0.1.95, proc-macro2 1.0.113, syn 3.0.12, thiserror 2.0.27.</p>
+      </description>
+    </release>
     <release version="0.1.29" date="2026-12-25">
       <description>
         <p>Update dependencies: cc 1.16.0, js-sys 0.3.108, wasm-bindgen 0.2.131, wasm-bindgen-futures 0.4.81, wasm-bindgen-macro 0.2.131, wasm-bindgen-macro-support 0.2.131 (+2 more)</p>

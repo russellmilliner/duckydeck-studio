@@ -2,6 +2,28 @@
 
 All notable changes and bumped dependencies for `russellmilliner/duckydeck-studio` are documented in this file.
 
+## [v0.1.30](https://github.com/russellmilliner/duckydeck-studio/releases/tag/v0.1.30) — 2026-12-28
+
+### Highlights
+- Update Rust dependencies: tokio 1.55.1, async-trait 0.1.95, proc-macro2 1.0.113, syn 3.0.12, thiserror 2.0.27.
+
+### Commits
+- chore(deps): update dependencies (tokio 1.55.1, async-trait 0.1.95, proc-macro2 1.0.113, syn 3.0.12, thiserror 2.0.27, thiserror-impl 2.0.27 (+2 more)) (11c87b9)
+- chore(deps): update dependencies (proc-macro2 1.0.109) (11e01aa)
+
+### 📦 Bumped Dependencies (8 packages)
+
+| Package | Previous | Updated | Scope |
+| :--- | :--- | :--- | :--- |
+| `tokio` | `1.55.0` | **`1.55.1`** | Direct (`Cargo.toml`) |
+| `async-trait` | `0.1.92` | **`0.1.95`** | Lockfile (`Cargo.lock`) |
+| `proc-macro2` | `1.0.107` | **`1.0.113`** | Lockfile (`Cargo.lock`) |
+| `syn` | `3.0.10` | **`3.0.12`** | Lockfile (`Cargo.lock`) |
+| `thiserror` | `2.0.24` | **`2.0.27`** | Lockfile (`Cargo.lock`) |
+| `thiserror-impl` | `2.0.24` | **`2.0.27`** | Lockfile (`Cargo.lock`) |
+| `zbus` | `5.19.0` | **`5.19.1`** | Lockfile (`Cargo.lock`) |
+| `zbus_macros` | `5.19.0` | **`5.19.1`** | Lockfile (`Cargo.lock`) |
+
 ## [v0.1.29-deps](https://github.com/russellmilliner/duckydeck-studio/releases/tag/v0.1.29-deps) — 2026-12-28
 
 ### 📦 Bumped Dependencies (8 packages)
