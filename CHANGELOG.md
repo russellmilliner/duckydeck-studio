@@ -2,6 +2,19 @@
 
 All notable changes and bumped dependencies for `russellmilliner/duckydeck-studio` are documented in this file.
 
+## [v0.1.30-deps](https://github.com/russellmilliner/duckydeck-studio/releases/tag/v0.1.30-deps) — 2026-12-29
+
+### 📦 Bumped Dependencies (6 packages)
+
+| Package | Previous | Updated | Scope |
+| :--- | :--- | :--- | :--- |
+| `bitflags` | `2.13.2` | **`2.13.3`** | Lockfile (`Cargo.lock`) |
+| `hyper-util` | `0.1.22` | **`0.1.23`** | Lockfile (`Cargo.lock`) |
+| `zbus` | `5.19.1` | **`5.19.2`** | Lockfile (`Cargo.lock`) |
+| `zbus_macros` | `5.19.1` | **`5.19.2`** | Lockfile (`Cargo.lock`) |
+| `zvariant` | `5.15.1` | **`5.15.2`** | Lockfile (`Cargo.lock`) |
+| `zvariant_utils` | `4.2.0` | **`4.2.1`** | Lockfile (`Cargo.lock`) |
+
 ## [v0.1.30](https://github.com/russellmilliner/duckydeck-studio/releases/tag/v0.1.30) — 2026-12-28
 
 ### Highlights
