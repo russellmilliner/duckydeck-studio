@@ -2,6 +2,37 @@
 
 All notable changes and bumped dependencies for `russellmilliner/duckydeck-studio` are documented in this file.
 
+## [v0.1.31](https://github.com/russellmilliner/duckydeck-studio/releases/tag/v0.1.31) — 2026-12-31
+
+### Highlights
+- Update dependencies: serde_json 1.0.158, bitflags 2.13.4, js-sys 0.3.109, syn 3.0.14, thiserror 2.0.28, thiserror-impl 2.0.28 (+7 more)
+
+### Commits
+- chore(deps): update dependencies (bitflags 2.13.3, hyper-util 0.1.23, zbus 5.19.2, zbus_macros 5.19.2, zvariant 5.15.2, zvariant_utils 4.2.1) (35d9018)
+
+### 📦 Bumped Dependencies (18 packages)
+
+| Package | Previous | Updated | Scope |
+| :--- | :--- | :--- | :--- |
+| `serde_json` | `1.0.157` | **`1.0.158`** | Direct (`Cargo.toml`) |
+| `bitflags` | `2.13.2` | **`2.13.4`** | Lockfile (`Cargo.lock`) |
+| `hyper-util` | `0.1.22` | **`0.1.23`** | Lockfile (`Cargo.lock`) |
+| `js-sys` | `0.3.108` | **`0.3.109`** | Lockfile (`Cargo.lock`) |
+| `syn` | `3.0.12` | **`3.0.14`** | Lockfile (`Cargo.lock`) |
+| `thiserror` | `2.0.27` | **`2.0.28`** | Lockfile (`Cargo.lock`) |
+| `thiserror-impl` | `2.0.27` | **`2.0.28`** | Lockfile (`Cargo.lock`) |
+| `uuid` | `1.30.0` | **`1.30.1`** | Lockfile (`Cargo.lock`) |
+| `wasm-bindgen` | `0.2.131` | **`0.2.132`** | Lockfile (`Cargo.lock`) |
+| `wasm-bindgen-futures` | `0.4.81` | **`0.4.82`** | Lockfile (`Cargo.lock`) |
+| `wasm-bindgen-macro` | `0.2.131` | **`0.2.132`** | Lockfile (`Cargo.lock`) |
+| `wasm-bindgen-macro-support` | `0.2.131` | **`0.2.132`** | Lockfile (`Cargo.lock`) |
+| `wasm-bindgen-shared` | `0.2.131` | **`0.2.132`** | Lockfile (`Cargo.lock`) |
+| `web-sys` | `0.3.108` | **`0.3.109`** | Lockfile (`Cargo.lock`) |
+| `zbus` | `5.19.1` | **`5.19.2`** | Lockfile (`Cargo.lock`) |
+| `zbus_macros` | `5.19.1` | **`5.19.2`** | Lockfile (`Cargo.lock`) |
+| `zvariant` | `5.15.1` | **`5.15.2`** | Lockfile (`Cargo.lock`) |
+| `zvariant_utils` | `4.2.0` | **`4.2.1`** | Lockfile (`Cargo.lock`) |
+
 ## [v0.1.30-deps](https://github.com/russellmilliner/duckydeck-studio/releases/tag/v0.1.30-deps) — 2026-12-29
 
 ### 📦 Bumped Dependencies (6 packages)
