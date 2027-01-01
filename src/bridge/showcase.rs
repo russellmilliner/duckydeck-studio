@@ -1074,6 +1074,7 @@ pub fn create_showcase_instance() -> DeviceControllerRust {
         current_window_title: String::new(),
         picker_armed: false,
         loaded_from_disk: true,
+        ..Default::default()
     };
 
     if let Ok(mut guard) = system_event_log_store().lock() {
@@ -1319,6 +1320,7 @@ pub fn create_showcase_instance() -> DeviceControllerRust {
             picker_bind_to_active_profile: false,
             conflict_warning_dismissed: false,
             pending_rule_import_source: None,
+            ..Default::default()
         }
 }
 

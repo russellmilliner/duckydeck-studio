@@ -28,6 +28,10 @@ Window {
     readonly property color frameBorderColor: Qt.alpha(Kirigami.Theme.textColor, Kirigami.Theme.frameContrast)
 
     property int currentStep: 0
+    // Remote mode has no duckyPad SD card, so the wizard stops at the
+    // Target App step and the sync-to-SD actions are hidden.
+    readonly property bool remoteMode: controller && controller.remoteLinkMode === "remote"
+    readonly property int lastStep: remoteMode ? 1 : 3
 
     // Step 0: Basics
     property string profileName: ""
@@ -449,12 +453,17 @@ Window {
                 spacing: 10
 
                 Repeater {
-                    model: [
-                        { step: 0, title: qsTr("1. Basics") },
-                        { step: 1, title: qsTr("2. Target App") },
-                        { step: 2, title: qsTr("3. Appearance") },
-                        { step: 3, title: qsTr("4. Shortcuts Layout") }
-                    ]
+                    model: wizardDialog.remoteMode
+                        ? [
+                            { step: 0, title: qsTr("1. Basics") },
+                            { step: 1, title: qsTr("2. Target App") }
+                        ]
+                        : [
+                            { step: 0, title: qsTr("1. Basics") },
+                            { step: 1, title: qsTr("2. Target App") },
+                            { step: 2, title: qsTr("3. Appearance") },
+                            { step: 3, title: qsTr("4. Shortcuts Layout") }
+                        ]
 
                     delegate: Item {
                         Layout.fillWidth: true
@@ -1841,7 +1850,7 @@ Window {
             }
 
             QQC2.CheckBox {
-                visible: wizardDialog.currentStep === 3
+                visible: !wizardDialog.remoteMode && wizardDialog.currentStep === 3
                 text: qsTr("⬆ Sync profile to duckyPad SD card immediately after creation")
                 font.pointSize: 10 * fontScale
                 font.bold: checked
@@ -1863,16 +1872,18 @@ Window {
                 text: qsTr("Next ›")
                 implicitHeight: Math.round(30 * fontScale)
                 font.pointSize: 10 * fontScale
-                visible: wizardDialog.currentStep < 3
+                visible: wizardDialog.currentStep < wizardDialog.lastStep
                 highlighted: true
                 onClicked: wizardDialog.currentStep++
             }
 
             QQC2.Button {
-                text: qsTr("Create Only (Sync Later)")
+                text: wizardDialog.remoteMode
+                    ? qsTr("Create")
+                    : qsTr("Create Only (Sync Later)")
                 implicitHeight: Math.round(30 * fontScale)
                 font.pointSize: 10 * fontScale
-                visible: wizardDialog.currentStep === 3
+                visible: wizardDialog.currentStep === wizardDialog.lastStep
                 onClicked: wizardDialog.finishAndCreateProfile(false)
             }
 
@@ -1883,7 +1894,7 @@ Window {
                 implicitHeight: Math.round(30 * fontScale)
                 font.pointSize: 10 * fontScale
                 font.bold: true
-                visible: wizardDialog.currentStep === 3
+                visible: !wizardDialog.remoteMode && wizardDialog.currentStep === 3
                 highlighted: true
                 onClicked: wizardDialog.finishAndCreateProfile(wizardDialog.syncAfterCreation)
             }

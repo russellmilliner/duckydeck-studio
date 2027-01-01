@@ -623,23 +623,29 @@ Window {
                             anchors.rightMargin: 8
                             spacing: 8
 
+                            // Content-sized (no fixed width): a fixed 165 px
+                            // overflows when the scale renders wider glyphs.
                             QQC2.Label {
+                                id: logTimestampLbl
                                 text: logRow.timestamp
                                 font.family: "monospace"
                                 font.pointSize: 10 * root.fontScale
                                 color: Kirigami.Theme.disabledTextColor
-                                Layout.preferredWidth: Math.round(165 * root.eventLogScale)
+                                Layout.preferredWidth: logTimestampLbl.implicitWidth
                             }
 
+                            // Pills hug their text instead of a fixed width so
+                            // no label can spill past its border.
                             Rectangle {
                                 radius: 3
                                 color: Qt.alpha(eventLogDialog.levelColorForLog(logRow.level), 0.18)
                                 border.color: Qt.alpha(eventLogDialog.levelColorForLog(logRow.level), 0.55)
                                 border.width: 1
-                                Layout.preferredWidth: Math.round(48 * root.eventLogScale)
+                                implicitWidth: logLevelLbl.implicitWidth + 14
                                 implicitHeight: Math.round(18 * root.eventLogScale)
 
                                 QQC2.Label {
+                                    id: logLevelLbl
                                     anchors.centerIn: parent
                                     text: logRow.level
                                     font.family: "monospace"
@@ -654,10 +660,11 @@ Window {
                                 color: Qt.alpha(eventLogDialog.categoryColorForLog(logRow.category), 0.18)
                                 border.color: Qt.alpha(eventLogDialog.categoryColorForLog(logRow.category), 0.55)
                                 border.width: 1
-                                Layout.preferredWidth: Math.round(78 * root.eventLogScale)
+                                implicitWidth: logCategoryLbl.implicitWidth + 14
                                 implicitHeight: Math.round(18 * root.eventLogScale)
 
                                 QQC2.Label {
+                                    id: logCategoryLbl
                                     anchors.centerIn: parent
                                     text: logRow.category
                                     font.family: "monospace"

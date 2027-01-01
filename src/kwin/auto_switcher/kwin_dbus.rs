@@ -50,6 +50,120 @@ impl Default for PendingWindowSwitch {
     }
 }
 
+/// One switch decision for an active-window evaluation. Shared by the immediate
+/// window-change path and the settle task so both apply Remote link identically.
+pub(crate) struct SwitchDecision {
+    pub matched_profile: Option<u8>,
+    pub hid_rejected_not_on_device: bool,
+    pub paused: bool,
+    /// Remote mode: the matched profile name was broadcast instead of switching
+    /// anything locally, so callers must skip HID, secondary devices, and UI events.
+    pub remote_mode: bool,
+}
+
+static LAST_UNKNOWN_REMOTE_PROFILE: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+fn warn_unknown_remote_profile(name: &str) {
+    let mut guard = match LAST_UNKNOWN_REMOTE_PROFILE.lock() {
+        Ok(guard) => guard,
+        Err(_) => return,
+    };
+    if guard.as_deref() != Some(name) {
+        crate::bridge::device_controller::record_system_event(
+            "WARN",
+            "REMOTE_LINK",
+            format!(
+                "Remote profile '{name}' not found in loaded profiles; falling back to local rules"
+            ),
+        );
+        *guard = Some(name.to_string());
+    }
+}
+
+/// Evaluates the active window and performs the resulting profile switch:
+///
+/// * Remote mode: local rules still decide, but the matched profile *name* is
+///   broadcast to the local instance and nothing is switched locally.
+/// * Local mode: while a configured RDP/VNC viewer is the active window, a fresh
+///   remote profile slot wins over local rules; otherwise local rules apply.
+pub(crate) fn evaluate_switch_decision(
+    state: &Arc<Mutex<SwitcherState>>,
+    effective_class: &str,
+    resolved_caption: &str,
+    window_changed: bool,
+) -> SwitchDecision {
+    let mut decision = SwitchDecision {
+        matched_profile: None,
+        hid_rejected_not_on_device: false,
+        paused: false,
+        remote_mode: false,
+    };
+    let Ok(mut st) = state.lock() else {
+        return decision;
+    };
+    decision.paused = st.picker_armed || st.paused_for_editing;
+    if !st.picker_armed {
+        st.current_window_class = effective_class.to_string();
+        st.current_window_title = resolved_caption.to_string();
+    }
+
+    if crate::remote_link::mode() == crate::remote_link::RemoteLinkMode::Remote {
+        decision.remote_mode = true;
+        if !st.picker_armed && !st.paused_for_editing {
+            // Autoswitch disabled tells the local instance "nothing matched" ('').
+            let matched = if st.enabled {
+                st.match_profile_for_window(effective_class, resolved_caption)
+            } else {
+                None
+            };
+            let profile_name = matched
+                .and_then(|target| st.name_for_profile(target).map(str::to_string))
+                .unwrap_or_default();
+            crate::remote_link::remote_set_profile(&profile_name, window_changed);
+            // Surface the match to the controller so the profile is activated
+            // in the profile list and a REMOTE_LINK "Sent profile" status is
+            // recorded (handle_auto_switched_profile does both in remote mode).
+            decision.matched_profile = matched;
+        }
+        return decision;
+    }
+
+    if !st.picker_armed && st.enabled && !st.paused_for_editing {
+        let window_prof =
+            match crate::remote_link::local_profile_for_window(effective_class, resolved_caption) {
+                Some(remote_name) => match st.number_for_name(&remote_name) {
+                    Some(number) => Some(number),
+                    None => {
+                        warn_unknown_remote_profile(&remote_name);
+                        st.match_profile_for_window(effective_class, resolved_caption)
+                    }
+                },
+                None => st.match_profile_for_window(effective_class, resolved_caption),
+            };
+        if let Some(wp) = window_prof {
+            st.last_window_matched_profile = Some(wp);
+        } else if st.active_modifier_override.is_none() {
+            st.last_window_matched_profile = None;
+        }
+
+        if st.active_modifier_override.is_none() {
+            decision.matched_profile = window_prof;
+            if let Some(target) = decision.matched_profile {
+                match send_hid_switch_profile_checked(target) {
+                    HidSwitchOutcome::Switched => {
+                        st.last_switched_profile = target;
+                    }
+                    HidSwitchOutcome::NotLoadedOnHardware => {
+                        decision.hid_rejected_not_on_device = true;
+                    }
+                    HidSwitchOutcome::DeviceUnavailable => {}
+                }
+            }
+        }
+    }
+    decision
+}
+
 pub struct KWinBridgeService {
     state: Arc<Mutex<SwitcherState>>,
     ui_event_tx: mpsc::UnboundedSender<WindowChangeEvent>,
@@ -123,61 +237,34 @@ impl KWinBridgeService {
 
         if settle_ms <= 0 && dwell_ms <= 0 {
             let resolved_caption = resolve_full_browser_caption(&effective_class, &caption);
-            let mut matched_profile: Option<u8> = None;
-            let mut hid_rejected_not_on_device = false;
-            let mut paused = false;
-
-            if let Ok(mut state) = self.state.lock() {
-                paused = state.picker_armed || state.paused_for_editing;
-                if !state.picker_armed {
-                    state.current_window_class = effective_class.clone();
-                    state.current_window_title = resolved_caption.clone();
-                }
-                if !state.picker_armed && state.enabled && !state.paused_for_editing {
-                    let window_prof =
-                        state.match_profile_for_window(&effective_class, &resolved_caption);
-                    if let Some(wp) = window_prof {
-                        state.last_window_matched_profile = Some(wp);
-                    } else if state.active_modifier_override.is_none() {
-                        state.last_window_matched_profile = None;
-                    }
-
-                    if state.active_modifier_override.is_none() {
-                        matched_profile = window_prof;
-                        if let Some(target) = matched_profile {
-                            match send_hid_switch_profile_checked(target) {
-                                HidSwitchOutcome::Switched => {
-                                    state.last_switched_profile = target;
-                                }
-                                HidSwitchOutcome::NotLoadedOnHardware => {
-                                    hid_rejected_not_on_device = true;
-                                }
-                                HidSwitchOutcome::DeviceUnavailable => {}
-                            }
-                        }
-                    }
-                }
-            }
-
-            dispatch_window_switch_to_secondary_devices(
+            let decision = evaluate_switch_decision(
+                &self.state,
                 &effective_class,
                 &resolved_caption,
-                paused,
+                window_changed,
             );
 
-            if let Err(e) = self.ui_event_tx.send(WindowChangeEvent {
-                resource_class: effective_class,
-                resource_name,
-                caption: resolved_caption,
-                matched_profile,
-                picked: false,
-                hid_rejected_not_on_device,
-            }) {
-                crate::bridge::device_controller::record_system_event(
-                    "WARN",
-                    "KWIN",
-                    format!("Failed sending window change event to UI: {e}"),
+            if !decision.remote_mode {
+                dispatch_window_switch_to_secondary_devices(
+                    &effective_class,
+                    &resolved_caption,
+                    decision.paused,
                 );
+
+                if let Err(e) = self.ui_event_tx.send(WindowChangeEvent {
+                    resource_class: effective_class,
+                    resource_name,
+                    caption: resolved_caption,
+                    matched_profile: decision.matched_profile,
+                    picked: false,
+                    hid_rejected_not_on_device: decision.hid_rejected_not_on_device,
+                }) {
+                    crate::bridge::device_controller::record_system_event(
+                        "WARN",
+                        "KWIN",
+                        format!("Failed sending window change event to UI: {e}"),
+                    );
+                }
             }
             return;
         }
@@ -706,63 +793,119 @@ pub async fn run_kwin_auto_switcher(
                 if let Some((effective_class, resource_name, raw_caption)) = dispatch_target {
                     let resolved_caption =
                         resolve_full_browser_caption(&effective_class, &raw_caption);
-                    let mut matched_profile: Option<u8> = None;
-                    let mut hid_rejected_not_on_device = false;
-                    let mut paused = false;
-
-                    if let Ok(mut st) = state_bg.lock() {
-                        paused = st.picker_armed || st.paused_for_editing;
-                        if !st.picker_armed {
-                            st.current_window_class = effective_class.clone();
-                            st.current_window_title = resolved_caption.clone();
-                        }
-                        if !st.picker_armed && st.enabled && !st.paused_for_editing {
-                            let window_prof =
-                                st.match_profile_for_window(&effective_class, &resolved_caption);
-                            if let Some(wp) = window_prof {
-                                st.last_window_matched_profile = Some(wp);
-                            } else if st.active_modifier_override.is_none() {
-                                st.last_window_matched_profile = None;
-                            }
-
-                            if st.active_modifier_override.is_none() {
-                                matched_profile = window_prof;
-                                if let Some(target) = matched_profile {
-                                    match send_hid_switch_profile_checked(target) {
-                                        HidSwitchOutcome::Switched => {
-                                            st.last_switched_profile = target;
-                                        }
-                                        HidSwitchOutcome::NotLoadedOnHardware => {
-                                            hid_rejected_not_on_device = true;
-                                        }
-                                        HidSwitchOutcome::DeviceUnavailable => {}
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    dispatch_window_switch_to_secondary_devices(
+                    let decision = evaluate_switch_decision(
+                        &state_bg,
                         &effective_class,
                         &resolved_caption,
-                        paused,
+                        true,
                     );
 
-                    if let Err(e) = ui_tx_bg.send(WindowChangeEvent {
-                        resource_class: effective_class,
-                        resource_name,
-                        caption: resolved_caption,
-                        matched_profile,
-                        picked: false,
-                        hid_rejected_not_on_device,
-                    }) {
-                        crate::bridge::device_controller::record_system_event(
-                            "WARN",
-                            "KWIN",
-                            format!("Failed sending settled window change event to UI: {e}"),
+                    if !decision.remote_mode {
+                        dispatch_window_switch_to_secondary_devices(
+                            &effective_class,
+                            &resolved_caption,
+                            decision.paused,
                         );
+
+                        if let Err(e) = ui_tx_bg.send(WindowChangeEvent {
+                            resource_class: effective_class,
+                            resource_name,
+                            caption: resolved_caption,
+                            matched_profile: decision.matched_profile,
+                            picked: false,
+                            hid_rejected_not_on_device: decision.hid_rejected_not_on_device,
+                        }) {
+                            crate::bridge::device_controller::record_system_event(
+                                "WARN",
+                                "KWIN",
+                                format!("Failed sending settled window change event to UI: {e}"),
+                            );
+                        }
                     }
                 }
+            }
+        });
+    }
+
+    // Remote link (local instance): apply remote profile changes while the viewer window
+    // stays foreground — the RDP/VNC title usually doesn't change when the guest
+    // switches apps, so the window-change paths above never re-fire.
+    {
+        let state_rt = Arc::clone(&state);
+        let ui_tx_rt = ui_event_tx.clone();
+        tokio::spawn(async move {
+            let mut last_effective: Option<u8> = None;
+            loop {
+                tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+                if crate::remote_link::mode() != crate::remote_link::RemoteLinkMode::Local {
+                    last_effective = None;
+                    continue;
+                }
+                let (window, blocked, override_active, local_target) =
+                    if let Ok(st) = state_rt.lock() {
+                        let local_target = st.match_profile_for_window(
+                            &st.current_window_class,
+                            &st.current_window_title,
+                        );
+                        (
+                            (
+                                st.current_window_class.clone(),
+                                st.current_window_title.clone(),
+                            ),
+                            st.picker_armed || st.paused_for_editing,
+                            st.active_modifier_override.is_some(),
+                            local_target,
+                        )
+                    } else {
+                        continue;
+                    };
+                if blocked || override_active {
+                    continue;
+                }
+                let (class, title) = window;
+                // Only drive the pad while a viewer window is foreground; otherwise the
+                // window-change paths own switching.
+                if !crate::remote_link::local_viewer_active(&class, &title) {
+                    last_effective = None;
+                    continue;
+                }
+                let effective = match crate::remote_link::local_profile_for_window(&class, &title) {
+                    Some(remote_name) => state_rt
+                        .lock()
+                        .ok()
+                        .and_then(|st| st.number_for_name(&remote_name))
+                        .or(local_target),
+                    // Silent remote or "no rule matched": fall back to the local
+                    // rules for the viewer window.
+                    None => local_target,
+                };
+                if effective == last_effective {
+                    continue;
+                }
+                last_effective = effective;
+                let Some(target) = effective else {
+                    continue;
+                };
+                let mut hid_rejected_not_on_device = false;
+                if let Ok(mut st) = state_rt.lock() {
+                    match send_hid_switch_profile_checked(target) {
+                        HidSwitchOutcome::Switched => {
+                            st.last_switched_profile = target;
+                        }
+                        HidSwitchOutcome::NotLoadedOnHardware => {
+                            hid_rejected_not_on_device = true;
+                        }
+                        HidSwitchOutcome::DeviceUnavailable => {}
+                    }
+                }
+                let _ = ui_tx_rt.send(WindowChangeEvent {
+                    resource_class: class,
+                    resource_name: String::new(),
+                    caption: title,
+                    matched_profile: Some(target),
+                    picked: false,
+                    hid_rejected_not_on_device,
+                });
             }
         });
     }

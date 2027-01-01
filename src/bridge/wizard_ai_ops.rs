@@ -1343,6 +1343,9 @@ impl qobject::DeviceController {
             let sn = rust.serial_number.to_string();
             rust.profiles.push(prof);
             sync_profiles_to_device_cache(&sn, &rust.profiles);
+            // Remote (lite) mode has no SD card; persist to the remote store
+            // so wizard-created profiles survive an app restart.
+            crate::bridge::profile_ops::mark_profiles_saved_for_mode(&sn, &rust.profiles, saved);
         }
 
         // Auto-switch rule creation & profile renumbering sync
