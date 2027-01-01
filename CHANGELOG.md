@@ -2,6 +2,23 @@
 
 All notable changes and bumped dependencies for `russellmilliner/duckydeck-studio` are documented in this file.
 
+## [v0.1.31-deps](https://github.com/russellmilliner/duckydeck-studio/releases/tag/v0.1.31-deps) — 2027-01-01
+
+### 📦 Bumped Dependencies (10 packages)
+
+| Package | Previous | Updated | Scope |
+| :--- | :--- | :--- | :--- |
+| `async-trait` | `0.1.95` | **`0.1.96`** | Lockfile (`Cargo.lock`) |
+| `ryu` | `1.0.23` | **`1.0.24`** | Lockfile (`Cargo.lock`) |
+| `smallvec` | `1.16.7` | **`1.16.8`** | Lockfile (`Cargo.lock`) |
+| `syn` | `3.0.14` | **`3.0.15`** | Lockfile (`Cargo.lock`) |
+| `thiserror` | `2.0.28` | **`2.0.30`** | Lockfile (`Cargo.lock`) |
+| `thiserror-impl` | `2.0.28` | **`2.0.30`** | Lockfile (`Cargo.lock`) |
+| `zbus` | `5.19.2` | **`5.19.3`** | Lockfile (`Cargo.lock`) |
+| `zbus_macros` | `5.19.2` | **`5.19.3`** | Lockfile (`Cargo.lock`) |
+| `zvariant` | `5.15.2` | **`5.15.3`** | Lockfile (`Cargo.lock`) |
+| `zvariant_utils` | `4.2.1` | **`4.2.2`** | Lockfile (`Cargo.lock`) |
+
 ## [v0.1.31](https://github.com/russellmilliner/duckydeck-studio/releases/tag/v0.1.31) — 2026-12-31
 
 ### Highlights
